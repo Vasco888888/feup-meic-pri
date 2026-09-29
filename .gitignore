@@ -13,6 +13,7 @@ data/raw/*
 *.synctex.gz
 *.run.xml
 *.bcf
+*.cut
 *-blx.bib
 report/*.pdf
 
@@ -20,3 +21,4 @@ report/*.pdf
 .DS_Store
 Thumbs.db
 .vscode/
+!report/sampleteaser.pdf
