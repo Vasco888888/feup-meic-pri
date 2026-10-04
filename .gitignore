@@ -1,5 +1,4 @@
-data/raw/*
-!data/raw/.gitkeep
+data/
 
 # LaTeX build artifacts
 *.aux
@@ -16,9 +15,14 @@ data/raw/*
 *.cut
 *-blx.bib
 report/*.pdf
+!report/sampleteaser.pdf
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
-!report/sampleteaser.pdf
+
+# Python / secrets
+.venv/
+__pycache__/
+.env
