@@ -56,6 +56,19 @@
 
 \section{Prospective Search Tasks}
 
+The search system returns documents, where a document is one row of the NASA Exoplanet Archive table~\cite{christiansen2025} (one planet and one reference) together with the title and abstract of the paper that row comes from, obtained from the NASA Astrophysics Data System~\cite{kurtz2000}. Users are researchers and students looking for papers that discuss a topic, not for a value in the table. Relevance is judged on the abstract; rows from the same paper share the same abstract and are therefore equally relevant, while the row parameters (e.g., radius, equilibrium temperature, discovery method) provide context for ranking. Three information needs illustrate the intended use.
+
+\begin{description}
+\item[IN1: Molecular detections.] Studies reporting the detection of molecules or atoms (e.g., water, methane, sodium) in an exoplanet atmosphere. Example query: \emph{exoplanet atmosphere detection water vapor}. Relevant documents report a (tentative) spectroscopic detection; documents on the discovery of the planet, or that mention atmospheres only as future work, are not relevant.
+\item[IN2: M dwarf habitability.] Studies assessing whether rocky planets around cool, low-mass stars can be habitable. Example query: \emph{habitable zone rocky planet M dwarf}. Relevant documents discuss habitability or climate of such a planet; giant or hot planets, and M dwarf discoveries without a habitability discussion, are not relevant.
+\item[IN3: Inflated hot Jupiters.] Studies that propose or test explanations for hot Jupiters with radii larger than models predict. Example query: \emph{inflated hot Jupiter radius heating mechanism}. Relevant documents discuss a mechanism for the radius anomaly (e.g., tidal heating); hot Jupiter discoveries with ordinary radii are not relevant.
+\end{description}
+
+The needs differ in breadth: IN1 and IN2 are broad topics with many partially relevant documents, whereas IN3 is narrow and uses varying vocabulary (``inflation'', ``radius anomaly''), which makes it a harder case for retrieval.
+
 \section{Conclusions}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
 
 \end{document}
