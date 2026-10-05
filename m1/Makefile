@@ -1,7 +1,9 @@
 # Exoplanet abstracts collection pipeline
 #
-# Run from anywhere: paths are resolved relative to this file.
-#   make -C m1 <target>        (from the repository root)
+# Paths are relative to m1/, so run it from the repository root with
+#   make -C m1 <target>
+# or from inside m1/ with `make <target>`. Relative paths keep it working when the
+# repository path contains spaces.
 #
 # Layout:
 #   .env                 <- contains ADS_API_TOKEN=...
@@ -18,7 +20,7 @@
 #
 # Override the interpreter with e.g. `make PY=python`.
 
-ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))..)
+ROOT    := ..
 VENV    ?= $(ROOT)/.venv
 ifeq ($(OS),Windows_NT)
 BASEPY  ?= python
@@ -27,7 +29,7 @@ else
 BASEPY  ?= python3
 PY      ?= $(VENV)/bin/python
 endif
-SCRIPTS := $(ROOT)/m1
+SCRIPTS := .
 RAW     := $(ROOT)/data/raw
 PROC    := $(ROOT)/data/processed
 CHAR    := $(PROC)/characterization
