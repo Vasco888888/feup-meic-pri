@@ -54,6 +54,36 @@
 
 \section{Characterization}
 
+A document is one archive row, so the same abstract repeats for every row of its paper. We report row-level figures for the archive fields and paper-level figures (one abstract per bibcode) for text and term statistics.
+
+\subsection{Collection Characterization}
+
+The collection has 22,749 documents but only 2,665 distinct papers (Table~\ref{tab:size}). A paper has 8.5 rows on average but a median of 2, and 49.2\% of the papers have a single row. The five papers with most rows, all Kepler catalogs, contribute 9,652 rows (42.4\%) for 0.2\% of the papers. The default parameter set is flagged in 6,261 rows, slightly fewer than the number of planets, probably because the default reference of some planets is not an ADS paper.
+
+Transit surveys dominate: transit is the discovery method of 82.2\% of the rows, radial velocity of 12.8\%, microlensing of 3.6\% and imaging of 0.8\%, while seven other methods share 111 rows. Kepler is the discovery facility of 55.5\% of the rows, followed by K2 (9.1\%), TESS (6.7\%) and SuperWASP (4.0\%). Discovery years span 1992 to 2026 (incomplete). Citation counts are skewed: the median is 31 per paper (mean 63.3, maximum 3,530), but 120 when weighted by rows, because the most cited catalogs are also the most repeated.
+
+\begin{table}[t]
+\caption{Size of the collection.}
+\label{tab:size}
+\small
+\begin{tabular}{lr}
+\toprule
+Documents (rows) & 22,749 \\
+Distinct papers / planets / host stars & 2,665 / 6,359 / 4,770 \\
+Rows flagged as default parameter set & 6,261 (27.5\%) \\
+Rows per paper: mean / median / max & 8.54 / 2 / 2,258 \\
+Rows per planet: mean / median / max & 3.58 / 3 / 27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{characterization-overview.png}
+    \caption{Overview}
+    \label{fig:placeholder}
+\end{figure}
+
 \section{Prospective Search Tasks}
 
 The search system returns documents, where a document is one row of the NASA Exoplanet Archive table~\cite{christiansen2025} (one planet and one reference) together with the title and abstract of the paper that row comes from, obtained from the NASA Astrophysics Data System~\cite{kurtz2000}. Users are researchers and students looking for papers that discuss a topic, not for a value in the table. Relevance is judged on the abstract; rows from the same paper share the same abstract and are therefore equally relevant, while the row parameters (e.g., radius, equilibrium temperature, discovery method) provide context for ranking. Three information needs illustrate the intended use.
