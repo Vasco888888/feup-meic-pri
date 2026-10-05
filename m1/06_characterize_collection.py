@@ -139,13 +139,18 @@ def main():
     emit("4e. Statistical laws", f"Zipf slope (ranks {lo}-{hi}): {zipf:.2f}  (about -1 is typical)\n"
          f"Heaps' law: V = {np.exp(logk):.1f} * T^{beta:.2f}  (beta typically 0.4-0.6)")
 
-    # Terms by discovery method (a paper takes the most frequent method among its rows)
+    # Terms by discovery method: mean TF-IDF over the papers of the method, which take the
+    # most frequent method among their rows; terms must occur in at least 5 of those papers
     main_method = df.groupby("bibcode").discoverymethod.agg(lambda s: s.mode()[0])
     lines = []
     for m in main_method.value_counts().head(4).index:
         idx = [i for i, b in enumerate(papers.bibcode) if main_method[b] == m]
-        sub_cf = Counter(t for i in idx for t in set(docs[i]))
-        ranked = sorted(((c * np.log(N / dfc[w]), w) for w, c in sub_cf.items() if c >= 5), reverse=True)[:10]
+        tfidf, support = Counter(), Counter()
+        for i in idx:
+            for w, c in Counter(docs[i]).items():
+                tfidf[w] += c / len(docs[i]) * np.log(N / dfc[w])
+                support[w] += 1
+        ranked = sorted(((s / len(idx), w) for w, s in tfidf.items() if support[w] >= 5), reverse=True)[:10]
         lines.append(f"{m} ({len(idx):,} papers): " + ", ".join(w for _, w in ranked))
     emit("4f. Distinctive terms by discovery method (top 4 methods)", "\n".join(lines))
 
