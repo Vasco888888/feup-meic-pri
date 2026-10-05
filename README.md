@@ -38,4 +38,4 @@ python m1/05_build_collection.py        # -> data/processed/collection.jsonl
 python m1/06_characterize_collection.py # statistics and figure -> report/
 ```
 
-With `make` installed, `make -C m1 install` creates the virtual environment, `make -C m1` builds the collection (steps 01-05) and `make -C m1 all` also runs step 06. Run `make -C m1 help` for the other targets. `make` does not handle spaces in the repository path.
+With `make` installed, `make -C m1 install` creates the virtual environment, `make -C m1` builds the collection (steps 01-05) and `make -C m1 all` also runs step 06. Run `make -C m1 help` for the other targets.
