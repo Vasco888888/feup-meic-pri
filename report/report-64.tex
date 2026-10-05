@@ -9,6 +9,9 @@
 \acmISBN{}
 \pagestyle{plain}
 
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, shapes.multipart, arrows.meta}
+
 \newcommand{\feup}{%
   \affiliation{%
     \institution{Faculty of Engineering, University of Porto}
@@ -50,7 +53,25 @@
 
 \subsection{Pipeline}
 
+Figure~\ref{fig:dfd} shows the data flow of the pipeline, implemented as six Python scripts that exchange files. The Planetary Systems table (40,194 rows) is downloaded as CSV through the TAP service of the archive. Rows are kept when their reference links to an ADS paper (22,837 rows, 2,717 bibcodes); the other 17,357 rows cite archive catalog tables or journal pages and have no abstract in ADS. Titles, abstracts and citation counts are requested from the ADS API in batches of 500 bibcodes (\texttt{bigquery} endpoint), which returned 2,714 records. After decoding entities, HTML and XML markup is removed from titles and abstracts. Rows and records are then joined on the bibcode and the 88 rows without abstract are dropped, giving 22,749 documents stored as JSON Lines. The last step computes the statistics of Section~\ref{sec:char}.
+
+\begin{figure*}[t]
+    \centering
+    \input{dfd}
+    \caption{Data flow of the pipeline. Rectangles are external entities, rounded boxes are processes with the libraries they use, and cylinders are data stores with their number of records. Dashed arrows are discarded rows.}
+    \label{fig:dfd}
+\end{figure*}
+
 \subsection{Conceptual Data Model}
+
+Figure~\ref{fig:uml} shows the domain data model. A star hosts one or more planets, a planet has one or more parameter sets (3.6 on average), and each parameter set is reported by one paper, which reports on average 8.5 of them. A document is a parameter set together with the title and abstract of its paper.
+
+\begin{figure}[t]
+    \centering
+    \input{uml}
+    \caption{Domain data model as a UML class diagram.}
+    \label{fig:uml}
+\end{figure}
 
 \section{Characterization}
 \label{sec:char}
