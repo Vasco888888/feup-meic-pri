@@ -1,26 +1,35 @@
 # Exoplanet abstracts collection pipeline
 #
-# Layout assumed (the scripts resolve data/ as ../data relative to themselves):
-#   Makefile
+# Run from anywhere: paths are resolved relative to this file.
+#   make -C m1 <target>        (from the repository root)
+#
+# Layout:
 #   .env                 <- contains ADS_API_TOKEN=...
-#   requirements.txt
-#   scripts/01_download_ps.py ... 06_characterize_collection.py
+#   m1/Makefile, m1/requirements.txt, m1/01_download_ps.py ... 06_characterize_collection.py
 #   data/raw, data/processed   <- created by the scripts
 #
 # Usage:
-#   make install       create .venv and install dependencies
-#   make               run the whole pipeline (steps 01-05)
+#   make install       create .venv in the repository root and install dependencies
+#   make               run steps 01-05 (builds the collection)
 #   make characterize  build the collection if needed, then run step 06
+#   make all           collection + characterize
 #   make clean         delete processed data (keeps downloads)
 #   make distclean     delete all data and the virtualenv
 #
 # Override the interpreter with e.g. `make PY=python`.
 
-VENV    ?= .venv
+ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))..)
+VENV    ?= $(ROOT)/.venv
+ifeq ($(OS),Windows_NT)
+BASEPY  ?= python
+PY      ?= $(VENV)/Scripts/python
+else
+BASEPY  ?= python3
 PY      ?= $(VENV)/bin/python
-SCRIPTS ?= ./
-RAW     := data/raw
-PROC    := data/processed
+endif
+SCRIPTS := $(ROOT)/m1
+RAW     := $(ROOT)/data/raw
+PROC    := $(ROOT)/data/processed
 CHAR    := $(PROC)/characterization
 
 .DEFAULT_GOAL := collection
@@ -29,7 +38,7 @@ CHAR    := $(PROC)/characterization
 help:
 	@echo "make install       create $(VENV) and install dependencies"
 	@echo "make collection    run steps 01-05 (download, filter, abstracts, clean, build)"
-	@echo "make characterize  run step 06 (report, terms.csv, overview.png)"
+	@echo "make characterize  run step 06 (report, terms.csv, figure in report/)"
 	@echo "make all           collection + characterize"
 	@echo "make clean         remove processed data"
 	@echo "make distclean     remove all data and $(VENV)"
@@ -38,10 +47,10 @@ all: collection characterize
 
 install: $(VENV)/.installed
 
-$(VENV)/.installed: requirements.txt
-	python3 -m venv $(VENV)
-	$(VENV)/bin/pip install --upgrade pip
-	$(VENV)/bin/pip install -r requirements.txt
+$(VENV)/.installed: $(SCRIPTS)/requirements.txt
+	$(BASEPY) -m venv $(VENV)
+	$(PY) -m pip install --upgrade pip
+	$(PY) -m pip install -r $(SCRIPTS)/requirements.txt
 	touch $@
 
 # 01: full Planetary Systems table from the NASA Exoplanet Archive
@@ -53,10 +62,11 @@ $(PROC)/ps_ads.csv: $(SCRIPTS)/02_filter_ads.py $(RAW)/ps.csv
 	$(PY) $<
 
 # 03: download titles/abstracts from ADS (needs ADS_API_TOKEN in .env)
-$(RAW)/ads.json: $(SCRIPTS)/03_download_abstracts.py $(PROC)/ps_ads.csv | check-env
+$(RAW)/ads.json: $(SCRIPTS)/03_download_abstracts.py $(PROC)/ps_ads.csv
+	@$(MAKE) --no-print-directory check-env
 	$(PY) $<
 
-# 04: strip HTML/XML markup from abstracts and titles
+# 04: remove HTML/XML markup from abstracts and titles
 $(PROC)/ads_clean.json: $(SCRIPTS)/04_clean_abstracts.py $(RAW)/ads.json
 	$(PY) $<
 
@@ -73,11 +83,11 @@ $(CHAR)/report.txt: $(SCRIPTS)/06_characterize_collection.py $(PROC)/collection.
 characterize: $(CHAR)/report.txt
 
 check-env:
-	@test -f .env && grep -q '^ADS_API_TOKEN=.' .env || \
+	@test -f $(ROOT)/.env && grep -q '^ADS_API_TOKEN=.' $(ROOT)/.env || \
 		{ echo "Error: .env with ADS_API_TOKEN=<your token> is required for step 03"; exit 1; }
 
 clean:
 	rm -rf $(PROC)
 
 distclean:
-	rm -rf data $(VENV)
+	rm -rf $(ROOT)/data $(VENV)
