@@ -15,7 +15,7 @@ data/
 *.cut
 *-blx.bib
 report/*.pdf
-!report/sampleteaser.pdf
+!report/characterization-overview.pdf
 
 # OS / editor
 .DS_Store

@@ -1,7 +1,7 @@
 """Characterize data/processed/collection.jsonl: size, document properties, term metrics.
 
-Outputs: a text report, a CSV with the term table and (if matplotlib is installed) figures,
-all in data/processed/characterization/.
+Outputs: a text report and a CSV with the term table in data/processed/characterization/,
+and the overview figure in report/.
 
 Note on units: the collection has ONE ROW PER ARCHIVE ROW (planet parameter set), so the same
 abstract is repeated for every row citing that paper. Text/term metrics are therefore computed on
@@ -11,8 +11,12 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 import pandas as pd
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 OUT = DATA / "processed" / "characterization"
@@ -86,7 +90,8 @@ def main():
          .describe(percentiles=[.05, .5, .95]).T.round(1).to_string()
          + f"\n\nmean abstract length weighted by rows: {row_words.mean():.1f} words "
            f"(vs {papers.abs_words.mean():.1f} per paper)"
-         + f"\nvery short abstracts (<50 words): {(papers.abs_words < 50).sum():,}")
+         + f"\nvery short abstracts (<50 words): {(papers.abs_words < 50).sum():,}"
+         + f"\nabstracts with a CDS data-access notice: {papers.abstract.str.contains('cdsarc').sum():,}")
 
     # ---- 4. Term metrics ---------------------------------------------------------------
     docs = [[t for t in d if len(t) > 1 and t not in STOPWORDS] for d in raw]
@@ -134,11 +139,11 @@ def main():
     emit("4e. Statistical laws", f"Zipf slope (ranks {lo}-{hi}): {zipf:.2f}  (about -1 is typical)\n"
          f"Heaps' law: V = {np.exp(logk):.1f} * T^{beta:.2f}  (beta typically 0.4-0.6)")
 
-    # Terms by discovery method (papers can cover several; use the row-level label of the first row)
-    first_method = df.drop_duplicates("bibcode").set_index("bibcode").discoverymethod
+    # Terms by discovery method (a paper takes the most frequent method among its rows)
+    main_method = df.groupby("bibcode").discoverymethod.agg(lambda s: s.mode()[0])
     lines = []
-    for m in first_method.value_counts().head(4).index:
-        idx = [i for i, b in enumerate(papers.bibcode) if first_method[b] == m]
+    for m in main_method.value_counts().head(4).index:
+        idx = [i for i, b in enumerate(papers.bibcode) if main_method[b] == m]
         sub_cf = Counter(t for i in idx for t in set(docs[i]))
         ranked = sorted(((c * np.log(N / dfc[w]), w) for w, c in sub_cf.items() if c >= 5), reverse=True)[:10]
         lines.append(f"{m} ({len(idx):,} papers): " + ", ".join(w for _, w in ranked))
@@ -148,26 +153,36 @@ def main():
     (OUT / "report.txt").write_text("\n".join(report), encoding="utf-8")
     terms.to_csv(OUT / "terms.csv", index_label="term")
 
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        print("\n(matplotlib not installed: skipping figures)")
-        return
-    fig, ax = plt.subplots(2, 2, figsize=(11, 8))
-    ax[0, 0].hist(papers.abs_words, bins=50)
-    ax[0, 0].set(title="Abstract length (words, unique papers)", xlabel="words", ylabel="papers")
-    ax[0, 1].loglog(ranks, freq)
-    ax[0, 1].set(title="Zipf: term frequency vs rank", xlabel="rank", ylabel="frequency")
-    pub_year.value_counts().sort_index().plot(ax=ax[1, 0], kind="bar", width=.9)
-    ax[1, 0].set(title="Papers per publication year", xlabel="")
-    ax[1, 0].set_xticks(ax[1, 0].get_xticks()[::4])
-    df.discoverymethod.value_counts().head(8).sort_values().plot(ax=ax[1, 1], kind="barh")
-    ax[1, 1].set(title="Rows by discovery method")
-    fig.tight_layout()
-    fig.savefig(OUT / "overview.png", dpi=150)
-    print(f"\nSaved report, terms.csv and overview.png to {OUT}")
+    plt.rcParams.update({"font.size": 6.5, "axes.titlesize": 7, "legend.fontsize": 5.5})
+    methods = list(df.discoverymethod.value_counts().index[:4]) + ["Other"]
+    colors = dict(zip(methods, ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#999999"]))
+    label = lambda s: s.where(s.isin(methods), "Other")
+    years = range(int(df.disc_year.min()), int(df.disc_year.max()) + 1)
+
+    fig, ax = plt.subplots(1, 4, figsize=(7.2, 2.0))
+    pub_year.value_counts().reindex(range(pub_year.min(), pub_year.max() + 1), fill_value=0).plot.bar(ax=ax[0], width=.9)
+    ax[0].set(title="Papers per publication year", xlabel="", ylabel="papers")
+    ax[1].hist(papers.abs_words, bins=40)
+    ax[1].set(title="Abstract length", xlabel="words", ylabel="papers")
+
+    planets = df.drop_duplicates("pl_name")
+    per_year = (planets.groupby(["disc_year", label(planets.discoverymethod)]).size().unstack(fill_value=0)
+                .reindex(years, fill_value=0)[methods])
+    per_year.plot.bar(ax=ax[2], stacked=True, width=.9, color=[colors[m] for m in methods])
+    ax[2].set(title="Planets per discovery year", xlabel="", ylabel="planets")
+    ax[2].legend(title=None, frameon=False)
+
+    default = df[(df.default_flag == 1) & df.pl_rade.notna() & df.pl_orbper.notna()]
+    for m in methods:
+        sub = default[label(default.discoverymethod) == m]
+        ax[3].scatter(sub.pl_orbper, sub.pl_rade, s=1.5, alpha=.5, color=colors[m], linewidths=0)
+    ax[3].set(title="Radius vs. orbital period", xscale="log", yscale="log", xlabel="period (days)", ylabel="radius (Earth radii)")
+
+    for a in ax[:3:2]:
+        a.set_xticks(a.get_xticks()[::5])
+    fig.tight_layout(pad=.4)
+    fig.savefig(DATA.parent / "report" / "characterization-overview.pdf")
+    print(f"\nSaved report and terms.csv to {OUT} and the figure to report/characterization-overview.pdf")
 
 
 if __name__ == "__main__":
