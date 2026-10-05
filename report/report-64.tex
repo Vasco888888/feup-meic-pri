@@ -53,6 +53,7 @@
 \subsection{Conceptual Data Model}
 
 \section{Characterization}
+\label{sec:char}
 
 A document is one archive row, so the same abstract repeats for every row of its paper. We report row-level figures for the archive fields and paper-level figures (one abstract per bibcode) for text and term statistics.
 
@@ -77,12 +78,54 @@ Rows per planet: mean / median / max & 3.58 / 3 / 27 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}
+\begin{figure*}[t]
     \centering
-    \includegraphics[width=0.5\linewidth]{characterization-overview.png}
-    \caption{Overview}
-    \label{fig:placeholder}
-\end{figure}
+    \includegraphics[width=\textwidth]{characterization-overview.pdf}
+    \caption{Papers per publication year, abstract length (one abstract per paper), planets per discovery year by discovery method, and radius against orbital period of the default parameter sets (colors as in the third panel).}
+    \label{fig:overview}
+\end{figure*}
+
+\subsection{Document Characterization}
+
+Table~\ref{tab:doc} shows an example document. The abstract is shared by the five rows of the planets in that paper. Abstracts have a median of 217 words (5th to 95th percentile: 119 to 362) and 9 sentences, and titles have 13 words; one abstract has fewer than 50 words. The mean abstract length is 198.4 words when weighted by rows, against 222.0 per paper. The archive parameters are sparse: equilibrium temperature is missing in 86.8\% of the rows, stellar spectral type in 86.1\%, planet mass in 66.8\% and planet radius in 42.7\%, whereas orbital period (14.8\%), stellar effective temperature (15.7\%) and distance (1.8\%) are mostly present.
+
+\begin{table}[t]
+\caption{Example document: default parameter set of Kepler-62~f (abstract shortened).}
+\label{tab:doc}
+\small
+\begin{tabular}{@{}lp{0.7\linewidth}@{}}
+\toprule
+Planet, host & Kepler-62 f, Kepler-62 (K2 V, 4,925 K, 301 pc) \\
+Discovery & Transit, Kepler, 2013 \\
+Parameters & period 267.3 d, radius 1.41 R$_\oplus$, mass 35.0 M$_\oplus$, $T_\mathrm{eq}$ 208~K \\
+Paper & 2013Sci...340..587B (211 citations) \\
+Title & Kepler-62: A Five-Planet System with Planets of 1.4 and 1.6 Earth Radii in the Habitable Zone \\
+Abstract & We present the detection of five planets \ldots{} super-Earth-size planets in the habitable zone of their host star \ldots{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variables over Time and Together}
+
+Transit is the discovery method of 73.9\% of the 6,359 planets (82.2\% of the rows). Discoveries peak in 2016 (1,504 planets, 1,432 by transit) and 2014 (872 planets, 810 by transit), and the third panel of Figure~\ref{fig:overview} shows that the other methods contribute steadily but in small numbers. The most repeated paper in the collection, from 2016, reports 1,284 newly validated Kepler planets. In the fourth panel, 4,618 default parameter sets have both radius and period, and 99.1\% of them are transit detections. Giant planets (radius of at least 8 R$_\oplus$, 864 planets) have a median period of 4.0 days, whereas planets under 4 R$_\oplus$ (3,447 planets) have a median of 9.4 days.
+
+\subsection{Text Analysis}
+
+After removing stop words, the 2,665 distinct abstracts contain 333,248 tokens and 11,202 terms, and 35.1\% of the terms occur once. Term frequencies follow Zipf's law (slope $-0.89$ for ranks 10 to 1,000) and vocabulary growth follows Heaps' law ($V = 40.1\,T^{0.45}$). The most frequent terms are generic: \emph{planet} occurs in 80.3\% of the papers, followed by \emph{planets}, \emph{mass}, \emph{star} and \emph{system}. The most frequent bigrams are \emph{radial velocity} (1,318), \emph{host star} (942) and \emph{orbital period} (720). Table~\ref{tab:terms} lists the most distinctive terms (collection frequency times inverse document frequency, document frequency of at least 5) of the papers of each of the four main discovery methods; some are catalog identifiers (\emph{toi}, \emph{hd}, \emph{blg}) that users may also use in queries. Notices on how to access data at the CDS appear in 321 abstracts (12.0\%), and their URL fragments are among the most frequent bigrams (\emph{cdsarc u-strasbg}, 509), so they add noise to term statistics.
+
+\begin{table}[t]
+\caption{Most distinctive terms by discovery method (papers in parentheses).}
+\label{tab:terms}
+\small
+\begin{tabular}{@{}lp{0.6\linewidth}@{}}
+\toprule
+Transit (1,566) & transiting, transit, radius, toi, tess, hot \\
+Radial velocity (710) & minimum, hd, velocity, rv, observatory, radial \\
+Microlensing (208) & microlensing, blg, lens, event, kpc, ogle \\
+Imaging (143) & young, myr, imaged, luminosity, evolutionary, brown \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Prospective Search Tasks}
 
