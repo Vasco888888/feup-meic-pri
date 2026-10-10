@@ -14,8 +14,15 @@ data/
 *.bcf
 *.cut
 *-blx.bib
-report/*.pdf
-!report/characterization-overview.pdf
+
+# Report diagram exports
+report/*.png
+report/dfd.pdf
+report/uml.pdf
+
+# Presentation
+demo-64.*
+message.txt
 
 # OS / editor
 .DS_Store
