@@ -1,0 +1,12 @@
+services:
+  solr:
+    image: solr:9
+    container_name: pri-solr
+    ports:
+      - "8983:8983"
+    volumes:
+      - solr_data:/var/solr
+    command: solr-precreate exoplanets
+
+volumes:
+  solr_data:
