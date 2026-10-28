@@ -1,0 +1,46 @@
+# Solr index for the exoplanets collection
+#
+# Run it from the repository root with
+#   make -C m2 <target>
+# or from inside m2/ with `make <target>`. It needs Docker and the collection built by `make -C m1`.
+#
+# Usage:
+#   make        start Solr, create the schema and index the collection
+#   make up     start Solr and wait until the exoplanets core answers
+#   make schema create the fields and analyzers
+#   make index  load data/processed/collection.jsonl
+#   make down   stop Solr (the index is kept in a Docker volume)
+#
+# Override the interpreter with e.g. `make PY=python`.
+
+ROOT := ..
+VENV ?= $(ROOT)/.venv
+ifeq ($(OS),Windows_NT)
+PY   ?= $(VENV)/Scripts/python
+else
+PY   ?= $(VENV)/bin/python
+endif
+CORE := http://localhost:8983/solr/exoplanets
+
+.DEFAULT_GOAL := index
+.PHONY: index schema up down help
+
+help:
+	@echo "make         start Solr, create the schema and index the collection"
+	@echo "make up      start Solr and wait until the core answers"
+	@echo "make schema  create the fields and analyzers"
+	@echo "make index   load the collection"
+	@echo "make down    stop Solr"
+
+up:
+	docker compose up -d
+	@until curl -sf $(CORE)/admin/ping > /dev/null; do sleep 2; done
+
+schema: up
+	$(PY) 01_create_schema.py
+
+index: schema
+	$(PY) 02_index_collection.py
+
+down:
+	docker compose down

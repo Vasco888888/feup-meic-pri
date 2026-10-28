@@ -27,6 +27,8 @@ Set `ADS_API_TOKEN` in `.env` with a token from your [ADS account settings](http
 
 ## Running the pipeline
 
+### M1: collection
+
 The M1 pipeline is in `m1/`. Run the scripts in order from the repository root:
 
 ```
@@ -39,3 +41,17 @@ python m1/06_characterize_collection.py # statistics and figure -> report/
 ```
 
 With `make` installed, `make -C m1 install` creates the virtual environment, `make -C m1` builds the collection (steps 01-05) and `make -C m1 all` also runs step 06. Run `make -C m1 help` for the other targets.
+
+### M2: Solr index
+
+The M2 files are in `m2/`. They need [Docker](https://www.docker.com/) and the collection built in M1. Solr runs at http://localhost:8983/solr:
+
+```
+docker compose -f m2/docker-compose.yml up -d   # Solr 9 with the exoplanets core
+python m2/01_create_schema.py                   # fields and analyzers
+python m2/02_index_collection.py                # collection.jsonl -> Solr, one document per row
+```
+
+Use `docker compose -f m2/docker-compose.yml down` to stop Solr; the index is kept in a Docker volume.
+
+With `make` installed, `make -C m2` runs the three steps (starts Solr, creates the schema and indexes the collection) and `make -C m2 down` stops Solr. Run `make -C m2 help` for the other targets.
