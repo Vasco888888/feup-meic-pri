@@ -1,6 +1,6 @@
 services:
   solr:
-    image: solr:9
+    image: solr:9.11.0
     container_name: pri-solr
     ports:
       - "8983:8983"
