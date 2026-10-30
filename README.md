@@ -37,7 +37,7 @@ python m1/02_filter_ads.py              # keep ADS-linked rows -> data/processed
 python m1/03_download_abstracts.py      # abstracts, titles, citations -> data/raw/ads.json
 python m1/04_clean_abstracts.py         # remove markup -> data/processed/ads_clean.json
 python m1/05_build_collection.py        # -> data/processed/collection.jsonl
-python m1/06_characterize_collection.py # statistics and figure -> report/
+python m1/06_characterize_collection.py # statistics and figure -> report/m1/
 ```
 
 With `make` installed, `make -C m1 install` creates the virtual environment, `make -C m1` builds the collection (steps 01-05) and `make -C m1 all` also runs step 06. Run `make -C m1 help` for the other targets.

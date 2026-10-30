@@ -1,7 +1,7 @@
 """Characterize data/processed/collection.jsonl: size, document properties, term metrics.
 
 Outputs: a text report and a CSV with the term table in data/processed/characterization/,
-and the overview figure in report/.
+and the overview figure in report/m1/.
 
 Note on units: the collection has ONE ROW PER ARCHIVE ROW (planet parameter set), so the same
 abstract is repeated for every row citing that paper. Text/term metrics are therefore computed on
@@ -186,8 +186,8 @@ def main():
     for a in ax[:3:2]:
         a.set_xticks(a.get_xticks()[::5])
     fig.tight_layout(pad=.4)
-    fig.savefig(DATA.parent / "report" / "characterization-overview.pdf")
-    print(f"\nSaved report and terms.csv to {OUT} and the figure to report/characterization-overview.pdf")
+    fig.savefig(DATA.parent / "report" / "m1" / "characterization-overview.pdf")
+    print(f"\nSaved report and terms.csv to {OUT} and the figure to report/m1/characterization-overview.pdf")
 
 
 if __name__ == "__main__":

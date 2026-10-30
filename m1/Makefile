@@ -40,7 +40,7 @@ CHAR    := $(PROC)/characterization
 help:
 	@echo "make install       create $(VENV) and install dependencies"
 	@echo "make collection    run steps 01-05 (download, filter, abstracts, clean, build)"
-	@echo "make characterize  run step 06 (report, terms.csv, figure in report/)"
+	@echo "make characterize  run step 06 (report, terms.csv, figure in report/m1/)"
 	@echo "make all           collection + characterize"
 	@echo "make clean         remove processed data"
 	@echo "make distclean     remove all data and $(VENV)"
