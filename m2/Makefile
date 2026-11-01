@@ -9,6 +9,8 @@
 #   make up     start Solr and wait until the exoplanets core answers
 #   make schema create the fields and analyzers
 #   make index  load data/processed/collection.jsonl
+#   make queries run the information needs and save evaluation/results.csv (needs the index)
+#   make evaluate compute P@5, P@10, AP, MAP and the precision-recall curves from the labeled results.csv
 #   make down   stop Solr (the index is kept in a Docker volume)
 #
 # Override the interpreter with e.g. `make PY=python`.
@@ -23,13 +25,15 @@ endif
 CORE := http://localhost:8983/solr/exoplanets
 
 .DEFAULT_GOAL := index
-.PHONY: index schema up down help
+.PHONY: index schema up queries evaluate down help
 
 help:
 	@echo "make         start Solr, create the schema and index the collection"
 	@echo "make up      start Solr and wait until the core answers"
 	@echo "make schema  create the fields and analyzers"
 	@echo "make index   load the collection"
+	@echo "make queries run the information needs and save evaluation/results.csv"
+	@echo "make evaluate compute P@5, P@10, AP, MAP and the precision-recall curves"
 	@echo "make down    stop Solr"
 
 up:
@@ -41,6 +45,12 @@ schema: up
 
 index: schema
 	$(PY) 02_index_collection.py
+
+queries: up
+	$(PY) 03_run_queries.py
+
+evaluate:
+	$(PY) 04_evaluate.py
 
 down:
 	docker compose down
