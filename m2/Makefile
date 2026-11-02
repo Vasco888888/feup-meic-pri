@@ -50,7 +50,7 @@ queries: up
 	$(PY) 03_run_queries.py
 
 evaluate:
-	$(PY) 04_evaluate.py
+	$(PY) 04_evaluate_results.py
 
 down:
 	docker compose down
