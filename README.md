@@ -47,11 +47,11 @@ With `make` installed, `make -C m1 install` creates the virtual environment, `ma
 The M2 files are in `m2/`. They need [Docker](https://www.docker.com/) and the collection built in M1. Solr runs at http://localhost:8983/solr:
 
 ```
-docker compose -f m2/docker-compose.yml up -d   # Solr 9 with the exoplanets core
+docker compose -f m2/docker-compose.yml up -d   # Solr 10 with the exoplanets core
 python m2/01_create_schema.py                   # fields and analyzers
 python m2/02_index_collection.py                # collection.jsonl -> Solr, one document per row
-python m2/03_run_queries.py                     # run queries and save results to report/m2/
-python m2/04_evaluate_results.py                # evaluate results and save metrics to report/m2/
+python m2/03_run_queries.py                     # run queries and save results to m2/evaluation/
+python m2/04_evaluate_results.py                # metrics and curves from the labeled results -> m2/evaluation/
 ```
 
 Use `docker compose -f m2/docker-compose.yml down` to stop Solr; the index is kept in a Docker volume.

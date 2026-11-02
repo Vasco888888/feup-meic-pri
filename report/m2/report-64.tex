@@ -93,7 +93,7 @@ Missing: equilibrium temperature / mass / radius & 86.8 / 66.8 / 42.7\% \\
 \section{Indexing}
 \label{sec:index}
 
-Figure~\ref{fig:pipeline} shows the system. The index is built with Apache Solr 9.11,\footnote{\url{https://solr.apache.org/}} run in a Docker container, in a single core with one Solr document per collection document (22,749). The document is the archive row, so that the planet parameters stay available for filters and boosts, and the results are grouped by \texttt{bibcode} at query time, since all rows of a paper share the abstract and relevance is judged per paper.
+Figure~\ref{fig:pipeline} shows the system. The index is built with Apache Solr 10.1,\footnote{\url{https://solr.apache.org/}} run in a Docker container, in a single core with one Solr document per collection document (22,749). The document is the archive row, so that the planet parameters stay available for filters and boosts, and the results are grouped by \texttt{bibcode} at query time, since all rows of a paper share the abstract and relevance is judged per paper.
 
 Table~\ref{tab:schema} shows the schema. The title and the abstract are indexed twice, with a plain analyzer (lowercasing) and with an English analyzer (possessives, stop words and Porter stemming), the second through a copy field, so that the two retrieval setups can be compared on the same index. Identifiers and categories are kept as exact strings with \texttt{docValues}, which allows filtering and grouping, and the numeric parameters keep their numeric type for range filters and boosts.
 
