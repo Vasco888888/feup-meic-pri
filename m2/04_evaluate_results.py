@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-DEFAULT_INPUT = Path(__file__).parent / "evaluation" / "results_labeled.csv"
+DEFAULT_INPUT = Path(__file__).parent / "evaluation" / "results.csv"
 CUTOFFS = (5, 10)
 RECALL_LEVELS = np.linspace(0, 1, 11)
 

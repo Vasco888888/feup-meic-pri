@@ -19,7 +19,16 @@ NEEDS = {
 }
 SETUPS = {
     "A": {"qf": "title abstract"},
-    "B": {"qf": "title_en^2 abstract_en", "bf": "log(sum(citation_count,1))"},
+    "B": {
+            "qf": "title_en^2 abstract_en",
+            "bf": "log(sum(citation_count,1))",
+            "pf": "title_en^2 abstract_en",
+            "ps": 8,
+            "pf2": "title_en^2 abstract_en",
+            "ps2": 3,
+            "pf3": "title_en^2 abstract_en",
+            "ps3": 4,
+    },
 }
 
 OUT = Path(__file__).parent / "evaluation" / "results.csv"
