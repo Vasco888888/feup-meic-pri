@@ -176,7 +176,24 @@ Transit is the discovery method of 73.9\% of the 6,359 planets (82.2\% of the ro
 
 \subsection{Text Analysis}
 
-After removing stop words, the 2,665 distinct abstracts contain 333,248 tokens and 11,202 terms, and 35.1\% of the terms occur once. Term frequencies follow Zipf's law (slope $-0.89$ for ranks 10 to 1,000) and vocabulary growth follows Heaps' law ($V = 40.1\,T^{0.45}$). The most frequent terms are generic: \emph{planet} occurs in 80.3\% of the papers, followed by \emph{planets}, \emph{mass}, \emph{star} and \emph{system}. The most frequent bigrams are \emph{radial velocity} (1,318), \emph{host star} (942) and \emph{orbital period} (720). Table~\ref{tab:terms} lists the most distinctive terms of the papers of each of the four main discovery methods, ranked by their mean TF-IDF over those papers (term frequency in the abstract divided by its length, times $\ln(N/\mathrm{df})$), among terms that occur in at least 5 of them; several are survey or catalog identifiers (\emph{toi}, \emph{wasp}, \emph{hd}, \emph{blg}, \emph{ogle}) that users may also use in queries. Notices on how to access data at the CDS appear in 321 abstracts (12.0\%), and their URL fragments are among the most frequent bigrams (\emph{cdsarc u-strasbg}, 509), so they add noise to term statistics.
+After removing stop words, the 2,665 distinct abstracts give the statistics of Table~\ref{tab:text}. Term frequencies follow Zipf's law and vocabulary growth follows Heaps' law, as expected of natural language. The most frequent terms and bigrams are generic, so they say little about what separates one paper from another. Table~\ref{tab:terms} lists the most distinctive terms of the papers of each of the four main discovery methods, ranked by their mean TF-IDF over those papers (term frequency in the abstract divided by its length, times $\ln(N/\mathrm{df})$), among terms that occur in at least 5 of them; several are survey or catalog identifiers (\emph{toi}, \emph{wasp}, \emph{hd}, \emph{blg}, \emph{ogle}) that users may also use in queries. The notices on how to access data at the CDS add noise to the term statistics, since their URL fragments are among the most frequent bigrams (\emph{cdsarc u-strasbg}, 509).
+
+\begin{table}[t]
+\caption{Text statistics of the 2,665 distinct abstracts, after stop word removal.}
+\label{tab:text}
+\small
+\begin{tabular}{@{}lp{0.42\linewidth}@{}}
+\toprule
+Tokens / terms & 333,248 / 11,202 \\
+Terms that occur once & 35.1\% \\
+Zipf's law, slope for ranks 10 to 1,000 & $-0.89$ \\
+Heaps' law & $V = 40.1\,T^{0.45}$ \\
+Papers that contain \emph{planet} & 80.3\% \\
+Most frequent bigrams & \emph{radial velocity} (1,318), \emph{host star} (942), \emph{orbital period} (720) \\
+Abstracts with CDS notices & 321 (12.0\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{table}[t]
 \caption{Most distinctive terms by discovery method (papers in parentheses).}
@@ -236,7 +253,7 @@ Fields & Type & Use \\
 
 \subsection{Schema}
 
-The schema is defined explicitly and not left to the types that Solr guesses for unknown fields, which would analyze every text field in the same way and make every field multivalued. It has two text types. The plain type splits the text with the standard tokenizer and converts it to lowercase, so a query term matches only the same word. The English type also removes possessives and applies Porter stemming, so that, for example, \emph{detections} and \emph{detected} match \emph{detection}. The title and the abstract use the plain type, and a copy field fills a second version of each (\texttt{title\_en}, \texttt{abstract\_en}) with the English type. Keeping both versions in one index allows retrieval with and without stemming to be compared without indexing the collection again. The stemmed copies are not stored, since the original text is returned from the plain fields.
+The schema is defined explicitly and not left to the types that Solr guesses for unknown fields, which would analyze every text field in the same way and make every field multivalued. It has two text types. The plain type splits the text with the standard tokenizer and converts it to lowercase, so a query term matches only the same word. The English type also removes possessives and stop words and applies Porter stemming, so that, for example, \emph{detections} and \emph{detected} match \emph{detection}. The title and the abstract use the plain type, and a copy field fills a second version of each (\texttt{title\_en}, \texttt{abstract\_en}) with the English type. Keeping both versions in one index allows retrieval with and without stemming to be compared without indexing the collection again. The stemmed copies are not stored, since the original text is returned from the plain fields.
 
 Both text types expand synonyms, but only when the query is analyzed, after lowercasing and before stemming, so the list can change without indexing the collection again. The list has eight groups of domain terms, kept in a CSV file and loaded into Solr as a managed resource. They cover notation and spelling (\emph{water} and \emph{h2o}, \emph{vapor} and \emph{vapour}), acronyms (\emph{jwst} and \emph{james webb space telescope}) and alternative wordings (\emph{revised}, \emph{updated} and \emph{refined}).
 
@@ -247,7 +264,7 @@ The other fields are not analyzed. Names, categories and the bibcode are strings
 
 Each information need is translated into a single query, the example query of Section~\ref{sec:needs}. A query is a short list of keywords that name the concepts of the need, written as a user would type it: it has no operators, quoted phrases or field names, and it states only what the user looks for, not the exclusions of the relevance criteria. The same text is sent to both setups, so that the results differ only because of the setup. Queries are parsed with the \texttt{edismax} parser of Solr, which searches each term in a list of fields (\texttt{qf}) and scores the matches with BM25~\cite{robertson2009}. A document does not have to contain all the terms, and when a term occurs in both the title and the abstract only the higher of the two scores counts. Results are grouped by bibcode and the ten best papers are returned. The rows of a paper share its text and citation count, and therefore its score, so the group is represented by any one of them.
 
-We define two setups on the same index (Table~\ref{tab:setups}). Setup~A is the baseline: it searches the plain title and abstract with equal weight. Setup~B changes three things. It searches the stemmed fields and gives the title twice the weight of the abstract, since a term in the title says more about the subject of a paper. It rewards proximity: documents in which all the query terms, or pairs and triples of consecutive terms, occur close together receive an additional score (\texttt{pf}, \texttt{pf2}, \texttt{pf3}), where the slop is the number of positions by which the terms may be apart. Finally, it adds the logarithm of the citation count to the score (\texttt{bf}), so that among papers that match equally well the most cited come first. Synonyms are expanded in both setups.
+We define two setups on the same index (Table~\ref{tab:setups}). Setup~A is the baseline: it searches the plain title and abstract with equal weight, with synonyms expanded as in Setup~B. Setup~B changes three things. It searches the stemmed fields and gives the title twice the weight of the abstract, since a term in the title says more about the subject of a paper. It rewards proximity: documents in which all the query terms, or pairs and triples of consecutive terms, occur close together receive an additional score (\texttt{pf}, \texttt{pf2}, \texttt{pf3}), where the slop is the number of positions by which the terms may be apart. Finally, it adds the logarithm of the citation count to the score (\texttt{bf}), so that among papers that match equally well the most cited come first. Synonyms are expanded in both setups.
 
 \begin{table}[t]
 \caption{Parameters of the two retrieval setups.}
@@ -258,7 +275,7 @@ We define two setups on the same index (Table~\ref{tab:setups}). Setup~A is the 
  & Setup A & Setup B \\
 \midrule
 Fields (\texttt{qf}) & title, abstract & title\_en$^2$, abstract\_en \\
-Analysis & lowercase & lowercase, possessives, stemming \\
+Analysis & lowercase & lowercase, possessives, stop words, stemming \\
 Phrase boosts & none & all terms (slop 8), pairs (slop 3), triples (slop 4), on the same fields \\
 Additive boost & none & $\log(\mathrm{citations}+1)$ \\
 \bottomrule
@@ -304,6 +321,13 @@ rows    = 10
 \section{Evaluation}
 \label{sec:eval}
 
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{pr-curve.pdf}
+    \caption{Precision-recall curves of the two setups for each information need, interpolated at 11 recall levels, and their mean over the four needs.}
+    \label{fig:pr}
+\end{figure*}
+
 Each of the four queries was run on both setups, and the ten papers returned by each run were judged by the authors as relevant or not relevant, from the title and the abstract and following the criteria of Section~\ref{sec:needs}. A judgment belongs to the paper and the information need, so a paper returned by both setups has the same judgment in both. The 80 results correspond to 64 distinct pairs of need and paper, of which 50 were judged relevant.
 
 We report the precision in the first 5 and 10 results (P@5, P@10), the average precision (AP) of each need and its mean over the needs (MAP). The relevant papers of the whole collection are not known, so recall and AP are computed against the relevant papers found by either setup for that need (pooling), between 5 and 18 per need. Recall is therefore relative to this pool and overestimates the true recall, but it is the same reference for both setups.
@@ -326,13 +350,6 @@ Mean & 0.85 & 0.75 & 0.55 & 0.75 & 0.83 & 0.53 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=\textwidth]{pr-curve.pdf}
-    \caption{Precision-recall curves of the two setups for each information need, interpolated at 11 recall levels, and their mean over the four needs.}
-    \label{fig:pr}
-\end{figure*}
 
 Table~\ref{tab:results} and Figure~\ref{fig:pr} show the results. Neither setup is better in every measure. Setup~A has the higher MAP (0.55 against 0.53) and the higher P@5 (0.85 against 0.75), while Setup~B returns more relevant papers in the first ten (P@10 of 0.83 against 0.75). The mean curves show the same exchange: Setup~A is more precise up to a recall of 0.3, and Setup~B from a recall of 0.5. No curve reaches a recall of 1, because each setup returns only ten papers and the pool has relevant papers found only by the other.
 
