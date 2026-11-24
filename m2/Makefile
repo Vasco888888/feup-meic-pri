@@ -10,7 +10,7 @@
 #   make schema create the fields and analyzers
 #   make index  load data/processed/collection.jsonl
 #   make queries run the information needs and save evaluation/results.csv (needs the index)
-#   make evaluate compute P@5, P@10, AP, MAP and the precision-recall curves from the labeled results.csv
+#   make evaluate compute P@5, P@10, AP, MAP and the precision-recall curves from evaluation/results_labeled.csv
 #   make down   stop Solr (the index is kept in a Docker volume)
 #
 # Override the interpreter with e.g. `make PY=python`.

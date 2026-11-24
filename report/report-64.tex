@@ -1,0 +1,375 @@
+\documentclass[sigconf]{acmart}
+
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, shapes.multipart, arrows.meta}
+
+\newcommand{\feup}{%
+  \affiliation{%
+    \institution{Faculty of Engineering, University of Porto}
+    \city{Porto}
+    \country{Portugal}}}
+
+\begin{document}
+
+\title{Exoplanet Literature Search: Linking NASA Exoplanet Archive Parameters to ADS Abstracts}
+
+\author{Adilson Silva}
+\feup
+\email{up202212352@up.pt}
+
+\author{Rui F{\'e}lix}
+\feup
+\email{up202603371@up.pt}
+
+\author{Tiago Silva}
+\feup
+\email{up202603365@up.pt}
+
+\author{Vasco S{\'a}}
+\feup
+\email{up202306731@up.pt}
+
+\renewcommand{\shortauthors}{Silva et al.}
+
+\begin{abstract}
+Exoplanet catalogs list numerical parameters, but the reasoning behind each value is in the papers that report it. We build a search system over exoplanet literature in which a document is one row of the NASA Exoplanet Archive, a planet with one published parameter set, together with the title and abstract of its paper from the NASA Astrophysics Data System. The collection has 22,749 documents, covering 6,359 planets and 2,665 papers. We index it with Apache Solr and compare two retrieval setups on four information needs: a baseline over the plain text, and a setup with stemming, a title weight, proximity boosts and a citation boost. Results are grouped by paper and judged manually. Neither setup is better in every measure: the baseline has the higher mean average precision (0.55 against 0.53), while the second returns more relevant papers in the first ten results (0.83 against 0.75).
+\end{abstract}
+
+\maketitle
+\pagestyle{plain}
+
+\section{Introduction}
+
+The NASA Exoplanet Archive~\cite{christiansen2025} gathers the parameters of known exoplanets and their host stars, and links each published set of values to the paper that reports it. The tables answer questions about values, such as the radius of a planet, but not questions about content, such as which studies report a molecule in an atmosphere or explain why a planet is larger than models predict. Those answers are in the text of the papers, which the NASA Astrophysics Data System (ADS)~\cite{kurtz2000} indexes for the astronomy literature. The archive only links each value to a paper without saying what the paper is about, so a researcher looking for, say, atmospheric detections would have to open the papers one by one: the 6,359 planets of our collection are described in 2,665 papers.
+
+This work builds a search system that retrieves exoplanet papers for such needs while keeping the planet parameters available as context. We first prepare the collection: we link the archive to ADS through the reference of each row, define the documents, describe the pipeline that builds them, characterize the result, and define four information needs. We then index the collection with Apache Solr, define two retrieval setups, and evaluate them on the information needs with manual relevance judgments.
+
+Section~\ref{sec:sources} describes the data sources, Section~\ref{sec:prep} the pipeline and the data model, Section~\ref{sec:char} the collection, and Section~\ref{sec:needs} the information needs. Section~\ref{sec:index} describes the index and its schema, Section~\ref{sec:retrieval} the retrieval setups, and Section~\ref{sec:eval} their evaluation.
+
+\section{Data Sources}
+\label{sec:sources}
+
+The collection combines two sources (Table~\ref{tab:sources}), both accessed on 4 October 2026. The structured part comes from the Planetary Systems table of the NASA Exoplanet Archive~\cite{christiansen2025}, which lists the known planets and their host stars with one row per planet and published parameter set. The archive is operated by NASA's Exoplanet Science Institute at Caltech/IPAC with NASA funding, its data are vetted by astronomers and linked to the original literature, and it asks users to cite the reference above and to include an acknowledgment. Its limits are the sparsity of the parameters (Section~\ref{sec:char}) and the 43\% of the rows whose reference is an archive catalog table and not a paper.
+
+The textual part comes from the NASA Astrophysics Data System (ADS)~\cite{kurtz2000}, a bibliographic database for astronomy that provides the title, abstract and citation count of each paper through its API. Abstracts are copyrighted by their publishers, ADS permits individual downloads for personal use only, and its API terms forbid creating a copy of ADS data by systematic downloading.\footnote{\url{http://adsabs.github.io/help/terms/}} The collection is therefore used locally and is not redistributed. The abstracts also contain markup and, in 321 cases, notices on data access at the CDS, and 51 bibcodes (87 rows) returned no record.
+
+\begin{table}[t]
+\caption{Characteristics of the data sources.}
+\label{tab:sources}
+\small
+\begin{tabular}{@{}lp{0.37\linewidth}p{0.37\linewidth}@{}}
+\toprule
+ & NASA Exoplanet Archive & ADS \\
+\midrule
+Content & Planet and host star parameters & Title, abstract, citations \\
+Access & TAP service, CSV & REST API, JSON \\
+Volume & 40,194 rows, 355 columns & 2,714 records \\
+Terms & Public data; citation and acknowledgment requested & Publisher copyright; personal use \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Collection and Preparation}
+\label{sec:prep}
+
+\subsection{Pipeline}
+
+Figure~\ref{fig:dfd} shows the data flow of the pipeline, implemented as six Python scripts that exchange files and are run by a Makefile, so that each step is rerun only when its inputs change. The Planetary Systems table (40,194 rows, 355 columns) is downloaded as CSV through the TAP service of the archive. Each row has a reference field that holds an HTML link; when the link points to ADS, a regular expression extracts the bibcode of the paper from its address. Rows kept in this way are 22,837, with 2,717 bibcodes. The other 17,357 rows cite archive catalog tables or journal pages that have no abstract in ADS, so they cannot become documents and are discarded.
+
+Titles, abstracts and citation counts are requested from the ADS API in batches of 500 bibcodes (\texttt{bigquery} endpoint), which keeps the number of requests low and returned 2,714 records; 51 bibcodes (87 rows) were not found. The text then contains character entities and HTML or XML tags, which are decoded and removed, and whitespace is normalized. Finally, rows and records are joined on the bibcode, keeping 16 of the 355 archive columns (names, discovery data and the main planet and star parameters) together with the title, abstract and citation count, and the 88 rows without abstract are dropped. This gives 22,749 documents stored as JSON Lines. The last step computes the statistics of Section~\ref{sec:char}.
+
+\begin{figure*}[t]
+    \centering
+    \input{dfd}
+    \caption{Data flow of the pipeline. Rectangles are external entities, rounded boxes are processes with the libraries they use, and cylinders are data stores with their number of records. Dashed arrows are discarded rows.}
+    \label{fig:dfd}
+\end{figure*}
+
+\subsection{Conceptual Data Model}
+
+Figure~\ref{fig:uml} shows the domain data model. A star hosts one or more planets, a planet has one or more parameter sets (3.6 on average), and each parameter set is reported by one paper, which reports on average 8.5 of them. A document is a parameter set together with the title and abstract of its paper. The search system keeps this definition: each document is indexed as it is, without being split or merged.
+
+\begin{figure}[t]
+    \centering
+    \input{uml}
+    \caption{Domain data model as a UML class diagram.}
+    \label{fig:uml}
+\end{figure}
+
+\section{Characterization}
+\label{sec:char}
+
+A document is one archive row, so the same abstract repeats for every row of its paper. We report row-level figures for the archive fields and paper-level figures (one abstract per bibcode) for text and term statistics.
+
+\subsection{Collection Characterization}
+
+The collection has 22,749 documents but only 2,665 distinct papers (Table~\ref{tab:size}). A paper has 8.5 rows on average but a median of 2, and 49.2\% of the papers have a single row. The five papers with most rows, all Kepler catalogs, contribute 9,652 rows (42.4\%) for 0.2\% of the papers. The default parameter set is flagged in 6,261 rows, slightly fewer than the number of planets, probably because the default reference of some planets is not an ADS paper.
+
+Transit surveys dominate: transit is the discovery method of 82.2\% of the rows, radial velocity of 12.8\%, microlensing of 3.6\% and imaging of 0.8\%, while seven other methods share 111 rows. Kepler is the discovery facility of 55.5\% of the rows, followed by K2 (9.1\%), TESS (6.7\%) and SuperWASP (4.0\%). Discovery years span 1992 to 2026 (incomplete). Citation counts are skewed: the median is 31 per paper (mean 63.3, maximum 3,530), but 120 when weighted by rows, because the most cited catalogs are also the most repeated.
+
+\begin{table}[t]
+\caption{Size of the collection.}
+\label{tab:size}
+\small
+\begin{tabular}{lr}
+\toprule
+Documents (rows) & 22,749 \\
+Distinct papers / planets / host stars & 2,665 / 6,359 / 4,770 \\
+Rows flagged as default parameter set & 6,261 (27.5\%) \\
+Rows per paper: mean / median / max & 8.54 / 2 / 2,258 \\
+Rows per planet: mean / median / max & 3.58 / 3 / 27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{characterization-overview.pdf}
+    \caption{Papers per publication year, abstract length (one abstract per paper), planets per discovery year by discovery method, and radius against orbital period of the default parameter sets (colors as in the third panel).}
+    \label{fig:overview}
+\end{figure*}
+
+\subsection{Document Characterization}
+
+Table~\ref{tab:doc} shows an example document. The abstract is shared by the five rows of the planets in that paper. Abstracts have a median of 217 words (5th to 95th percentile: 119 to 362) and 9 sentences, and titles have 13 words; one abstract has fewer than 50 words. The mean abstract length is 198.4 words when weighted by rows, against 222.0 per paper. The archive parameters are sparse (Table~\ref{tab:missing}): equilibrium temperature, stellar spectral type and planet mass are missing in most rows, whereas orbital period, stellar effective temperature and distance are mostly present.
+
+\begin{table}[t]
+\caption{Rows with a missing value, by parameter.}
+\label{tab:missing}
+\small
+\begin{tabular}{lr}
+\toprule
+Equilibrium temperature & 86.8\% \\
+Stellar spectral type & 86.1\% \\
+Planet mass & 66.8\% \\
+Planet radius & 42.7\% \\
+Stellar effective temperature & 15.7\% \\
+Orbital period & 14.8\% \\
+Distance & 1.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Example document: default parameter set of Kepler-62~f (abstract shortened).}
+\label{tab:doc}
+\small
+\begin{tabular}{@{}lp{0.7\linewidth}@{}}
+\toprule
+Planet, host & Kepler-62 f, Kepler-62 (K2 V, 4,925 K, 301 pc) \\
+Discovery & Transit, Kepler, 2013 \\
+Parameters & period 267.3 d, radius 1.41 R$_\oplus$, mass 35.0 M$_\oplus$, $T_\mathrm{eq}$ 208~K \\
+Paper & 2013Sci...340..587B (211 citations) \\
+Title & Kepler-62: A Five-Planet System with Planets of 1.4 and 1.6 Earth Radii in the Habitable Zone \\
+Abstract & We present the detection of five planets \ldots{} super-Earth-size planets in the habitable zone of their host star \ldots{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variables over Time and Together}
+
+Transit is the discovery method of 73.9\% of the 6,359 planets (82.2\% of the rows). Discoveries peak in 2016 (1,504 planets, 1,432 by transit) and 2014 (872 planets, 810 by transit), and the third panel of Figure~\ref{fig:overview} shows that the other methods contribute steadily but in small numbers. The most repeated paper in the collection, from 2016, reports 1,284 newly validated Kepler planets. In the fourth panel, 4,618 default parameter sets have both radius and period, and 99.1\% of them are transit detections. Giant planets (radius of at least 8 R$_\oplus$, 864 planets) have a median period of 4.0 days, whereas planets under 4 R$_\oplus$ (3,447 planets) have a median of 9.4 days.
+
+\subsection{Text Analysis}
+
+After removing stop words, the 2,665 distinct abstracts give the statistics of Table~\ref{tab:text}. Term frequencies follow Zipf's law and vocabulary growth follows Heaps' law, as expected of natural language. The most frequent terms and bigrams are generic, so they say little about what separates one paper from another. Table~\ref{tab:terms} lists the most distinctive terms of the papers of each of the four main discovery methods, ranked by their mean TF-IDF over those papers (term frequency in the abstract divided by its length, times $\ln(N/\mathrm{df})$), among terms that occur in at least 5 of them; several are survey or catalog identifiers (\emph{toi}, \emph{wasp}, \emph{hd}, \emph{blg}, \emph{ogle}) that users may also use in queries. The notices on how to access data at the CDS add noise to the term statistics, since their URL fragments are among the most frequent bigrams (\emph{cdsarc u-strasbg}, 509).
+
+\begin{table}[t]
+\caption{Text statistics of the 2,665 distinct abstracts, after stop word removal.}
+\label{tab:text}
+\small
+\begin{tabular}{@{}lp{0.42\linewidth}@{}}
+\toprule
+Tokens / terms & 333,248 / 11,202 \\
+Terms that occur once & 35.1\% \\
+Zipf's law, slope for ranks 10 to 1,000 & $-0.89$ \\
+Heaps' law & $V = 40.1\,T^{0.45}$ \\
+Papers that contain \emph{planet} & 80.3\% \\
+Most frequent bigrams & \emph{radial velocity} (1,318), \emph{host star} (942), \emph{orbital period} (720) \\
+Abstracts with CDS notices & 321 (12.0\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Most distinctive terms by discovery method (papers in parentheses).}
+\label{tab:terms}
+\small
+\begin{tabular}{@{}lp{0.6\linewidth}@{}}
+\toprule
+Transit (1,566) & toi, wasp, kepler, transit, radius, transiting \\
+Radial velocity (710) & hd, rv, gj, minimum, stars, companion \\
+Microlensing (208) & blg, microlensing, lens, kmt, event, ogle \\
+Imaging (143) & young, companion, pic, myr, brown, age \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Prospective Search Tasks}
+\label{sec:needs}
+
+The search system returns documents, where a document is one row of the NASA Exoplanet Archive table~\cite{christiansen2025} (one planet and one reference) together with the title and abstract of the paper that row comes from, obtained from the NASA Astrophysics Data System~\cite{kurtz2000}. Users are researchers and students looking for papers that discuss a topic, not for a value in the table. Relevance is judged on the abstract; rows from the same paper share the same abstract and are therefore equally relevant, while the row parameters (e.g., radius, equilibrium temperature, discovery method) remain available as context for each result. Four information needs illustrate the intended use.
+
+\begin{description}
+\item[IN1: Molecular detections.] Studies reporting the detection of molecules or atoms (e.g., water, methane, sodium) in an exoplanet atmosphere. Example query: \emph{exoplanet atmosphere detection water vapor}. Relevant documents report a (tentative) spectroscopic detection; documents on the discovery of the planet, or that mention atmospheres only as future work, are not relevant.
+\item[IN2: M dwarf habitability.] Studies assessing whether rocky planets around cool, low-mass stars can be habitable. Example query: \emph{habitable zone rocky planet M dwarf}. Relevant documents discuss habitability or climate of such a planet; giant or hot planets, and M dwarf discoveries without a habitability discussion, are not relevant.
+\item[IN3: Inflated hot Jupiters.] Studies that propose or test explanations for hot Jupiters with radii larger than models predict. Example query: \emph{inflated hot Jupiter radius heating mechanism}. Relevant documents discuss a mechanism for the radius anomaly (e.g., tidal heating); hot Jupiter discoveries with ordinary radii are not relevant.
+\item[IN4: Divergent estimates.] Studies that report revised or conflicting values for the mass or radius of a planet and discuss why they differ. Example query: \emph{revised mass radius estimate discrepancy exoplanet}. Relevant documents compare their estimate with earlier ones and discuss the cause (e.g., method, assumptions or new data); first discoveries and papers that report values without comparing them are not relevant.
+\end{description}
+
+The needs differ in breadth: IN1 and IN2 are broad topics with many partially relevant documents, IN3 is narrow and uses varying vocabulary (``inflation'', ``radius anomaly''), and IN4 compares estimates across papers, which the abstract of a single paper often states only in passing; both are a harder case for retrieval.
+
+\section{Indexing}
+\label{sec:index}
+
+The collection is indexed with Apache Solr 10.1,\footnote{\url{https://solr.apache.org/}} run in a Docker container with a single core. As in the data preparation, the steps are Python scripts run by a Makefile. The first defines the fields of the index through the Schema API of Solr. The second reads the JSON Lines file of the collection, removes the documents already in the core, and sends the new ones in batches of 1,000, committing at the end. Each document of the collection (Table~\ref{tab:doc}) becomes one Solr document, identified by its position in the file, which gives 22,749 indexed documents. Parameters without a value are left out of the document and are not replaced by a default.
+
+We index archive rows and not papers, so that the planet parameters stay in the index with each result and results can be filtered by them. The cost is that the abstract of a paper is indexed once per row, 8.5 times on average, so the document frequency of a term counts rows and not papers. Rows of the same paper are therefore grouped by bibcode at query time, and a result is a paper.
+
+Table~\ref{tab:fields} lists the 21 indexed fields, which cover all the fields of a document. The title and the abstract are the only fields searched as text, and each is indexed in two versions, plain and stemmed. The other fields are indexed as exact values: the bibcode is used to group results and the citation count to boost them. The names, categories and numeric parameters allow results to be filtered, but the queries evaluated in this work do not filter, so that the two setups are compared on text retrieval alone.
+
+\begin{table}[t]
+\caption{Indexed fields and the use each one allows. All are single-valued and all but the stemmed copies are stored.}
+\label{tab:fields}
+\small
+\begin{tabular}{@{}p{0.5\linewidth}p{0.14\linewidth}p{0.26\linewidth}@{}}
+\toprule
+Fields & Type & Use \\
+\midrule
+\raggedright title, abstract & Text & Search, display \\
+\raggedright title\_en, abstract\_en & Text & Search (stemmed) \\
+\raggedright bibcode & String & Grouping \\
+\raggedright pl\_name, hostname, discoverymethod, disc\_facility, st\_spectype, pl\_pubdate & String & Filters, display \\
+\raggedright citation\_count & Integer & Boost \\
+\raggedright default\_flag, disc\_year, sy\_pnum & Integer & Filters \\
+\raggedright pl\_orbper, pl\_rade, pl\_bmasse, pl\_eqt, st\_teff, sy\_dist & Double & Range filters \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Schema}
+
+The schema is defined explicitly and not left to the types that Solr guesses for unknown fields, which would analyze every text field in the same way and make every field multivalued. It has two text types. The plain type splits the text with the standard tokenizer and converts it to lowercase, so a query term matches only the same word. The English type also removes possessives and stop words and applies Porter stemming, so that, for example, \emph{detections} and \emph{detected} match \emph{detection}. The title and the abstract use the plain type, and a copy field fills a second version of each (\texttt{title\_en}, \texttt{abstract\_en}) with the English type. Keeping both versions in one index allows retrieval with and without stemming to be compared without indexing the collection again. The stemmed copies are not stored, since the original text is returned from the plain fields.
+
+Both text types expand synonyms, but only when the query is analyzed, after lowercasing and before stemming, so the list can change without indexing the collection again. The list has eight groups of domain terms, kept in a CSV file and loaded into Solr as a managed resource. They cover notation and spelling (\emph{water} and \emph{h2o}, \emph{vapor} and \emph{vapour}), acronyms (\emph{jwst} and \emph{james webb space telescope}) and alternative wordings (\emph{revised}, \emph{updated} and \emph{refined}).
+
+The other fields are not analyzed. Names, categories and the bibcode are strings matched exactly, and the numeric parameters are integers or doubles, which keeps them usable in range conditions and in functions over the score. All have \texttt{docValues}, the column-oriented structure that Solr uses to group, sort and facet.
+
+\section{Retrieval}
+\label{sec:retrieval}
+
+Each information need is translated into a single query, the example query of Section~\ref{sec:needs}. A query is a short list of keywords that name the concepts of the need, written as a user would type it: it has no operators, quoted phrases or field names, and it states only what the user looks for, not the exclusions of the relevance criteria. The same text is sent to both setups, so that the results differ only because of the setup. Queries are parsed with the \texttt{edismax} parser of Solr, which searches each term in a list of fields (\texttt{qf}) and scores the matches with BM25~\cite{robertson2009}. A document does not have to contain all the terms, and when a term occurs in both the title and the abstract only the higher of the two scores counts. Results are grouped by bibcode and the ten best papers are returned. The rows of a paper share its text and citation count, and therefore its score, so the group is represented by any one of them.
+
+We define two setups on the same index (Table~\ref{tab:setups}). Setup~A is the baseline: it searches the plain title and abstract with equal weight, with synonyms expanded as in Setup~B. Setup~B changes three things. It searches the stemmed fields and gives the title twice the weight of the abstract, since a term in the title says more about the subject of a paper. It rewards proximity: documents in which all the query terms, or pairs and triples of consecutive terms, occur close together receive an additional score (\texttt{pf}, \texttt{pf2}, \texttt{pf3}), where the slop is the number of positions by which the terms may be apart. Finally, it adds the logarithm of the citation count to the score (\texttt{bf}), so that among papers that match equally well the most cited come first. Synonyms are expanded in both setups.
+
+\begin{table}[t]
+\caption{Parameters of the two retrieval setups.}
+\label{tab:setups}
+\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.2\linewidth}p{0.43\linewidth}@{}}
+\toprule
+ & Setup A & Setup B \\
+\midrule
+Fields (\texttt{qf}) & title, abstract & title\_en$^2$, abstract\_en \\
+Analysis & lowercase & lowercase, possessives, stop words, stemming \\
+Phrase boosts & none & all terms (slop 8), pairs (slop 3), triples (slop 4), on the same fields \\
+Additive boost & none & $\log(\mathrm{citations}+1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As an example, Figure~\ref{fig:request} shows the request for IN3 on Setup~B. In the stemmed fields the query is reduced to the terms \emph{inflat}, \emph{hot}, \emph{jupit}, \emph{radiu}, \emph{heat} and \emph{mechan}, so that it also matches abstracts that write \emph{inflation} where the query has \emph{inflated}, which Setup~A does not. The synonym list adds \emph{heating process} as an alternative to \emph{heating mechanism}, and this changes how the two words are matched. A synonym of several words is handled as a unit: instead of two optional terms, the query has one clause that requires \emph{heating} together with either \emph{mechanism} or \emph{process}, so an abstract with only one of the words no longer scores for it. The same happens to \emph{habitable zone} in IN2, in both setups. Synonyms of one word, such as \emph{revised} in IN4, only add alternatives. The pair boost then favors documents where \emph{hot} and \emph{Jupiter}, or \emph{heating} and \emph{mechanism}, occur within three positions of each other, over documents that have the same words scattered through the abstract.
+
+Since one term is enough to match, this request matches 1,661 of the 2,665 papers, and the ranking decides what the user sees. Table~\ref{tab:example} shows the first three results. All three have \emph{inflated hot Jupiter} in the title, which is why they come first, but the second reports planets that are \emph{not} inflated: matching terms cannot tell a negation from a statement, and the paper is not relevant to IN3.
+
+\begin{table}[t]
+\caption{First results for IN3 on Setup~B.}
+\label{tab:example}
+\small
+\begin{tabular}{@{}rrp{0.78\linewidth}@{}}
+\toprule
+ & Score & Title \\
+\midrule
+1 & 42.1 & WASP-135b: A Highly Irradiated, Inflated Hot Jupiter Orbiting a G5V Star \\
+2 & 40.8 & NGTS-8b and NGTS-9b: two non-inflated hot Jupiters \\
+3 & 40.3 & HATS-3b: An Inflated Hot Jupiter Transiting an F-type Star \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\small
+\begin{verbatim}
+q       = inflated hot Jupiter radius heating mechanism
+defType = edismax
+qf      = title_en^2 abstract_en
+pf      = title_en^2 abstract_en    ps  = 8
+pf2     = title_en^2 abstract_en    ps2 = 3
+pf3     = title_en^2 abstract_en    ps3 = 4
+bf      = log(sum(citation_count,1))
+group   = true    group.field = bibcode
+rows    = 10
+\end{verbatim}
+\caption{Parameters of the Solr request for IN3 on Setup~B.}
+\label{fig:request}
+\end{figure}
+
+\section{Evaluation}
+\label{sec:eval}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{pr-curve.pdf}
+    \caption{Precision-recall curves of the two setups for each information need, interpolated at 11 recall levels, and their mean over the four needs.}
+    \label{fig:pr}
+\end{figure*}
+
+Each of the four queries was run on both setups, and the ten papers returned by each run were judged by the authors as relevant or not relevant, from the title and the abstract and following the criteria of Section~\ref{sec:needs}. A judgment belongs to the paper and the information need, so a paper returned by both setups has the same judgment in both. The 80 results correspond to 64 distinct pairs of need and paper, of which 50 were judged relevant.
+
+We report the precision in the first 5 and 10 results (P@5, P@10), the average precision (AP) of each need and its mean over the needs (MAP). The relevant papers of the whole collection are not known, so recall and AP are computed against the relevant papers found by either setup for that need (pooling), between 5 and 18 per need. Recall is therefore relative to this pool and overestimates the true recall, but it is the same reference for both setups.
+
+\begin{table}[t]
+\caption{Evaluation of the two setups. The last row is the mean over the needs (MAP for the AP columns).}
+\label{tab:results}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Setup A} & \multicolumn{3}{c}{Setup B} \\
+ & P@5 & P@10 & AP & P@5 & P@10 & AP \\
+\midrule
+IN1 & 1.00 & 1.00 & 0.77 & 1.00 & 1.00 & 0.77 \\
+IN2 & 0.40 & 0.30 & 0.40 & 0.20 & 0.40 & 0.24 \\
+IN3 & 1.00 & 0.90 & 0.62 & 0.80 & 0.90 & 0.54 \\
+IN4 & 1.00 & 0.80 & 0.42 & 1.00 & 1.00 & 0.56 \\
+\midrule
+Mean & 0.85 & 0.75 & 0.55 & 0.75 & 0.83 & 0.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:results} and Figure~\ref{fig:pr} show the results. Neither setup is better in every measure. Setup~A has the higher MAP (0.55 against 0.53) and the higher P@5 (0.85 against 0.75), while Setup~B returns more relevant papers in the first ten (P@10 of 0.83 against 0.75). The mean curves show the same exchange: Setup~A is more precise up to a recall of 0.3, and Setup~B from a recall of 0.5. No curve reaches a recall of 1, because each setup returns only ten papers and the pool has relevant papers found only by the other.
+
+The needs explain the difference. In IN1 the query describes the topic directly, and all ten results of both setups are relevant. In IN3 both find nine relevant papers, but Setup~B puts the paper on non-inflated planets of Table~\ref{tab:example} in second place, because its title contains the phrase of the query. IN2 is the hardest need for both: the first four results of Setup~B have \emph{habitable zone} and \emph{M dwarf} in the title, which the title weight and the phrase boosts reward, but they are discoveries that do not discuss habitability, which is what the need asks for. The curves show that the setups fail in different ways: Setup~A starts with a relevant paper but finds only three of the five in the pool, whereas Setup~B finds four, after four non-relevant ones, so its precision never exceeds 0.4. IN4 is where Setup~B is better. The two setups have no paper in common, and all ten results of Setup~B are relevant, against eight of Setup~A. Both setups expand \emph{revised} into \emph{updated} and \emph{refined}, but only Setup~B, which weights the title and adds the phrase boosts, brings to the top the papers whose title announces \emph{revised}, \emph{updated} or \emph{refined} masses. The weight given to the title therefore helps when the title states what the need asks for, as in IN4, and hurts when relevance depends on what the paper discusses and not on its subject, as in IN2.
+
+These results have limits. Four needs with ten judged results each are few: a difference of 0.1 in P@10 is a single paper, and the difference of 0.02 in MAP between the setups is too small to separate them. The synonyms are active in both setups, so their effect is not measured separately, and the list was written with these queries in mind. The citation boost was also not evaluated in isolation.
+
+\section{Conclusions}
+
+We built a collection of 22,749 documents that links the parameters of the NASA Exoplanet Archive to the abstracts of the papers that report them, with a reproducible pipeline and a characterization of the result, and a search system over it. The archive parameters are sparse, 43\% of the archive rows were discarded for lack of an abstract, and the abstracts contain publisher notices that add noise to term statistics. The ADS terms of use restrict the redistribution of abstracts, so the collection is not published.
+
+The collection is indexed with Solr, with one document per archive row. Abstracts repeat across rows, so relevance is defined per paper and results are grouped by paper. On the four information needs, a baseline over the plain text and a setup with stemming, a title weight, proximity boosts and a citation boost perform closely: the baseline has the higher MAP (0.55 against 0.53) and the second the higher P@10 (0.83 against 0.75). The weight on the title helps when the title states what the need asks for and hurts when relevance depends on what the paper discusses, and matching terms cannot tell a paper on inflated planets from one on planets that are not. The evaluation is small, and the effects of the synonyms and of each boost were not measured separately.
+
+The next step is to add a semantic retrieval approach, which matches meaning and not only terms, and to compare it with the two setups of this work. We will also explore improvements motivated by the limits found here, such as using the planet parameters, which are indexed but not yet used by the queries, and measuring each component of the second setup separately, with an extended evaluation over more judged results.
+
+\begin{acks}
+This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program. This research has made use of the Astrophysics Data System, funded by NASA under Cooperative Agreement 80NSSC21M0056.
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
