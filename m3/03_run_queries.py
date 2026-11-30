@@ -16,6 +16,7 @@ NEEDS = {
     "IN2": "habitable zone rocky planet M dwarf",
     "IN3": "inflated hot Jupiter radius heating mechanism",
     "IN4": "revised mass radius estimate discrepancy exoplanet",
+    "IN5": "exoplanet atmospheric escape mass loss",
 }
 SETUPS = {
     "A": {"qf": "title abstract"},

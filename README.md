@@ -70,3 +70,7 @@ python m3/04_evaluate_results.py                # metrics and curves from the la
 ```
 
 The same `make -C m3` targets exist as in M2.
+
+## Report
+
+The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1` and `m2`.
