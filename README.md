@@ -57,3 +57,16 @@ python m2/04_evaluate_results.py                # metrics and curves from the la
 Use `docker compose -f m2/docker-compose.yml down` to stop Solr; the index is kept in a Docker volume.
 
 With `make` installed, `make -C m2` runs the three steps (starts Solr, creates the schema and indexes the collection) and `make -C m2 down` stops Solr. Run `make -C m2 help` for the other targets.
+
+### M3: search system
+
+The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`.
+
+```
+python m3/01_create_schema.py                   # fields and analyzers
+python m3/02_index_collection.py                # collection.jsonl -> Solr, one document per row
+python m3/03_run_queries.py                     # run queries and save the top 30 results to m3/evaluation/
+python m3/04_evaluate_results.py                # metrics and curves from the labeled results -> m3/evaluation/
+```
+
+The same `make -C m3` targets exist as in M2.
