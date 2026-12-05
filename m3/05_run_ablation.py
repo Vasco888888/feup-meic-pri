@@ -9,7 +9,7 @@ Each variant removes one component of setup B and keeps the rest:
              and restored afterwards)
 
 Setups A and B are run again so that all of them are judged and pooled together. Results are saved in
-the same format as 03_run_queries.py to evaluation/ablation/results.csv.
+the same format as 03_run_queries.py to evaluation/ablation_b/results.csv.
 """
 import csv
 from pathlib import Path
@@ -75,7 +75,7 @@ def run(out, setups):
                               doc["title"], doc["abstract"], ""])
 
 
-OUT = Path(__file__).parent / "evaluation" / "ablation" / "results.csv"
+OUT = Path(__file__).parent / "evaluation" / "ablation_b" / "results.csv"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 with open(OUT, "w", newline="", encoding="utf-8") as f:
     out = csv.writer(f)
@@ -92,4 +92,4 @@ with open(OUT, "w", newline="", encoding="utf-8") as f:
         requests.put(SYNONYMS, json=saved).raise_for_status()
         reload_core()
 
-print(f"Saved {len(NEEDS) * (len(SETUPS) + len(NO_SYNONYMS)) * TOP} results to m3/evaluation/ablation/results.csv")
+print(f"Saved {len(NEEDS) * (len(SETUPS) + len(NO_SYNONYMS)) * TOP} results to m3/evaluation/ablation_b/results.csv")

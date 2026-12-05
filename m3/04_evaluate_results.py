@@ -106,7 +106,8 @@ def plot(curves, raw, out_path):
     ncols = 3
     nrows = -(-len(panels) // ncols)
     fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4 * nrows), squeeze=False)
-    colors = dict(zip(setups, plt.rcParams["axes.prop_cycle"].by_key()["color"]))
+    palette = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    colors = {setup: palette[i % len(palette)] for i, setup in enumerate(setups)}
     for ax, panel in zip(axes.flat, panels):
         for setup in setups:
             if panel == "Mean":

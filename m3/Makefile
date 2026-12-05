@@ -11,6 +11,7 @@
 #   make index  load data/processed/collection.jsonl
 #   make queries run the information needs and save the top 30 papers to evaluation/results.csv (needs the index)
 #   make evaluate compute the precision metrics, AP, MAP and the precision-recall curves from evaluation/results_labeled.csv
+#   make ablation run setup B without one component at a time, top 30 in evaluation/ablation_b/results.csv
 #   make down   stop Solr (the index is kept in a Docker volume)
 #
 # Override the interpreter with e.g. `make PY=python`.
@@ -25,7 +26,7 @@ endif
 CORE := http://localhost:8983/solr/exoplanets
 
 .DEFAULT_GOAL := index
-.PHONY: index schema up queries evaluate down help
+.PHONY: index schema up queries evaluate ablation down help
 
 help:
 	@echo "make         start Solr, create the schema and index the collection"
@@ -34,6 +35,7 @@ help:
 	@echo "make index   load the collection"
 	@echo "make queries run the information needs and save the top 30 to evaluation/results.csv"
 	@echo "make evaluate compute the precision metrics, AP, MAP and the precision-recall curves"
+	@echo "make ablation run the ablation of setup B, top 30 in evaluation/ablation_b/results.csv"
 	@echo "make down    stop Solr"
 
 up:
@@ -51,6 +53,9 @@ queries: up
 
 evaluate:
 	$(PY) 04_evaluate_results.py
+
+ablation: up
+	$(PY) 05_run_ablation.py
 
 down:
 	docker compose down
