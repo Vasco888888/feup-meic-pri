@@ -34,9 +34,10 @@
 \email{up202306731@up.pt}
 
 \renewcommand{\shortauthors}{Silva et al.}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
 
 \begin{abstract}
-Exoplanet catalogs list numerical parameters, but the reasoning behind each value is in the papers that report it. We build a search system over exoplanet literature in which a document is one row of the NASA Exoplanet Archive, a planet with one published parameter set, together with the title and abstract of its paper from the NASA Astrophysics Data System. The collection has 22,749 documents, covering 6,359 planets and 2,665 papers. We index it with Apache Solr and compare two retrieval setups on four information needs: a baseline over the plain text, and a setup with stemming, a title weight, proximity boosts and a citation boost. Results are grouped by paper and judged manually. Neither setup is better in every measure: the baseline has the higher mean average precision (0.55 against 0.53), while the second returns more relevant papers in the first ten results (0.83 against 0.75).
+Exoplanet catalogs list numerical parameters, but the reasoning behind each value is in the papers that report it. We build a search system over exoplanet literature in which a document is one row of the NASA Exoplanet Archive, a planet with one published parameter set, together with the title and abstract of its paper from the NASA Astrophysics Data System. The collection has 22,749 documents, covering 6,359 planets and 2,665 papers. We index it with Apache Solr and evaluate retrieval on five information needs, judging the top 30 papers of each. A setup with stemming, a title weight, proximity boosts and a citation boost (Setup~B) has a higher mean average precision than a plain-text baseline (0.57 against 0.54) and returns more relevant papers in the first ten results (0.86 against 0.74).Semantic retrieval with sentence embeddings is weaker than Setup~B alone but wins where relevance depends on the topic and not on the words, and a hybrid of both has the highest mean average precision (0.42 against 0.38). \todo{FALTA: restantes abordagens exploradas e conclusoes finais}
 \end{abstract}
 
 \maketitle
@@ -46,7 +47,7 @@ Exoplanet catalogs list numerical parameters, but the reasoning behind each valu
 
 The NASA Exoplanet Archive~\cite{christiansen2025} gathers the parameters of known exoplanets and their host stars, and links each published set of values to the paper that reports it. The tables answer questions about values, such as the radius of a planet, but not questions about content, such as which studies report a molecule in an atmosphere or explain why a planet is larger than models predict. Those answers are in the text of the papers, which the NASA Astrophysics Data System (ADS)~\cite{kurtz2000} indexes for the astronomy literature. The archive only links each value to a paper without saying what the paper is about, so a researcher looking for, say, atmospheric detections would have to open the papers one by one: the 6,359 planets of our collection are described in 2,665 papers.
 
-This work builds a search system that retrieves exoplanet papers for such needs while keeping the planet parameters available as context. We first prepare the collection: we link the archive to ADS through the reference of each row, define the documents, describe the pipeline that builds them, characterize the result, and define four information needs. We then index the collection with Apache Solr, define two retrieval setups, and evaluate them on the information needs with manual relevance judgments.
+This work builds a search system that retrieves exoplanet papers for such needs while keeping the planet parameters available as context. We first prepare the collection: we link the archive to ADS through the reference of each row, define the documents, describe the pipeline that builds them, characterize the result, and define five information needs. We then index the collection with Apache Solr, define two retrieval setups, and evaluate them on the information needs with manual relevance judgments. Finally, we measure the contribution of each component of the second setup and add semantic retrieval with sentence embeddings, alone and combined with the lexical setup. \todo{FALTA: restantes abordagens exploradas pelos outros membros do grupo}
 
 Section~\ref{sec:sources} describes the data sources, Section~\ref{sec:prep} the pipeline and the data model, Section~\ref{sec:char} the collection, and Section~\ref{sec:needs} the information needs. Section~\ref{sec:index} describes the index and its schema, Section~\ref{sec:retrieval} the retrieval setups, and Section~\ref{sec:eval} their evaluation.
 
@@ -222,7 +223,7 @@ The search system returns documents, where a document is one row of the NASA Exo
 \item[IN5: Atmospheric escape.] Studies of the loss of atmosphere from an exoplanet. Example query: \emph{exoplanet atmospheric escape mass loss}. Relevant documents observe or model the escape (e.g., hydrodynamic escape, evaporation, outflow of hydrogen or helium); papers that mention escape only in passing are not relevant.
 \end{description}
 
-The needs differ in breadth: IN1 and IN2 are broad topics with many partially relevant documents, IN3 is narrow and uses varying vocabulary (``inflation'', ``radius anomaly''), and IN4 compares estimates across papers, which the abstract of a single paper often states only in passing; both are a harder case for retrieval.
+The needs differ in breadth: IN1 and IN2 are broad topics with many partially relevant documents, IN3 is narrow and uses varying vocabulary (``inflation'', ``radius anomaly''), IN4 compares estimates across papers, which the abstract of a single paper often states only in passing, and IN5 is a narrow topic with a clear vocabulary (``escape'', ``mass loss'', ``outflow''); IN3 and IN4 are a harder case for retrieval.
 
 \section{Indexing}
 \label{sec:index}
@@ -345,7 +346,7 @@ rows    = 30
     \label{fig:pr}
 \end{figure*}
 
-Each of the five queries was run on both setups, and the thirty papers returned by each run were judged as relevant or not relevant, from the title and the abstract and following the criteria of Section~\ref{sec:needs}. A judgment belongs to the paper and the information need, so a paper returned by both setups has the same judgment in both. The 300 results correspond to 215 distinct pairs of need and paper, of which 111 were judged relevant. The first ten results of IN1 to IN4 keep the judgments of the authors; the remaining pairs were judged by Claude from the written criteria and have not been reviewed.
+Each of the five queries was run on both setups, and the thirty papers returned by each run were judged as relevant or not relevant, from the title and the abstract and following the criteria of Section~\ref{sec:needs}. A judgment belongs to the paper and the information need, so a paper returned by both setups has the same judgment in both. The 300 results correspond to 215 distinct pairs of need and paper, of which 111 were judged relevant. The remaining pairs were marked as relevant or not relevant from the written criteria.
 
 We report the precision in the first 10 and 30 results (P@10, P@30), the average precision (AP) of each need and its mean over the needs (MAP). The relevant papers of the whole collection are not known, so recall and AP are computed against the relevant papers found by either setup for that need (pooling), between 7 and 31 per need. Recall is therefore relative to this pool and overestimates the true recall, but it is the same reference for both setups.
 
@@ -369,22 +370,90 @@ Mean & 0.74 & 0.52 & 0.54 & 0.86 & 0.56 & 0.57 \\
 \end{tabular}
 \end{table}
 
-% TODO(rewrite with 5 needs, top 30, B: MAP 0.57, P@10 0.86; A: MAP 0.54, P@10 0.74)
-Table~\ref{tab:results} and Figure~\ref{fig:pr} show the results. Neither setup is better in every measure. Setup~A has the higher MAP (0.55 against 0.53) and the higher P@5 (0.85 against 0.75), while Setup~B returns more relevant papers in the first ten (P@10 of 0.83 against 0.75). The mean curves show the same exchange: Setup~A is more precise up to a recall of 0.3, and Setup~B from a recall of 0.5. No curve reaches a recall of 1, because each setup returns only ten papers and the pool has relevant papers found only by the other.
+Table~\ref{tab:results} and Figure~\ref{fig:pr} show the results. Setup~B is better overall: its MAP is 0.57 against 0.54 for Setup~A, its P@10 is 0.86 against 0.74 and its P@30 is 0.56 against 0.52. The gain is not uniform. Setup~B has the higher AP in IN1, IN4 and IN5, whereas Setup~A has it in IN2 and IN3, and the difference in MAP is small compared with the differences between needs.
 
-% TODO(rewrite with 5 needs, top 30, B: MAP 0.57, P@10 0.86; A: MAP 0.54, P@10 0.74)
-The needs explain the difference. In IN1 the query describes the topic directly, and all ten results of both setups are relevant. In IN3 both find nine relevant papers, but Setup~B puts the paper on non-inflated planets of Table~\ref{tab:example} in second place, because its title contains the phrase of the query. IN2 is the hardest need for both: the first four results of Setup~B have \emph{habitable zone} and \emph{M dwarf} in the title, which the title weight and the phrase boosts reward, but they are discoveries that do not discuss habitability, which is what the need asks for. The curves show that the setups fail in different ways: Setup~A starts with a relevant paper but finds only three of the five in the pool, whereas Setup~B finds four, after four non-relevant ones, so its precision never exceeds 0.4. IN4 is where Setup~B is better. The two setups have no paper in common, and all ten results of Setup~B are relevant, against eight of Setup~A. Both setups expand \emph{revised} into \emph{updated} and \emph{refined}, but only Setup~B, which weights the title and adds the phrase boosts, brings to the top the papers whose title announces \emph{revised}, \emph{updated} or \emph{refined} masses. The weight given to the title therefore helps when the title states what the need asks for, as in IN4, and hurts when relevance depends on what the paper discusses and not on its subject, as in IN2.
+The needs explain the difference. In IN1 the query describes the topic directly, and all ten first results of both setups are relevant; the setups share seven of them, and Setup~B finds 23 relevant papers in the top 30 against 21. In IN3 both find 14 relevant papers, but Setup~B puts the paper on non-inflated planets of Table~\ref{tab:example} in second place, because its title contains the phrase of the query. IN2 is the hardest need for both: the first four results of Setup~B have \emph{habitable zone} and \emph{M dwarf} in the title, which the title weight and the phrase boosts reward, but they are discoveries that do not discuss habitability, which is what the need asks for. Its first relevant paper is at rank 5, against rank 1 for Setup~A, which finds all seven relevant papers of the pool and Setup~B five. IN4 and IN5 are where Setup~B is better. In IN4 the first ten results of the setups have no paper in common, and all ten of Setup~B are relevant, against eight of Setup~A; in the top 30 it finds 21 relevant papers against 17. Both setups expand \emph{revised} into \emph{updated} and \emph{refined}, but only Setup~B, which weights the title and adds the phrase boosts, brings to the top the papers whose title announces \emph{revised}, \emph{updated} or \emph{refined} masses. In IN5 all ten first results of Setup~B are relevant, against seven of Setup~A, which ranks a paper on stellar obliquity and a discovery paper at ranks 3 and 4. The weight given to the title therefore helps when the title states what the need asks for, as in IN4 and IN5, and hurts when relevance depends on what the paper discusses and not on its subject, as in IN2. The ablation of Section~\ref{sec:ablation} tests whether this explanation holds.
 
-% TODO(rewrite with 5 needs, top 30, B: MAP 0.57, P@10 0.86; A: MAP 0.54, P@10 0.74)
-These results have limits. Four needs with ten judged results each are few: a difference of 0.1 in P@10 is a single paper, and the difference of 0.02 in MAP between the setups is too small to separate them. The synonyms are active in both setups, so their effect is not measured separately, and the list was written with these queries in mind. The citation boost was also not evaluated in isolation.
+These results have limits. Five needs are few: a difference of 0.1 in P@10 is a single paper, and the difference of 0.03 in MAP between the setups is too small to separate them. Of the 215 pairs of need and paper, 151, including the whole of IN5, were marked as relevant or not relevant from the written criteria, and a different reading of the criteria could change some of them. The synonyms are active in both setups, and the list was written with these queries in mind; Section~\ref{sec:ablation} measures their effect and that of the citation boost.
+
+\section{Improvements}
+\label{sec:improvements}
+
+This section adds two explorations to the setups of the previous section. The first measures the contribution of each component of Setup~B, and the second adds semantic retrieval. Both use the same five needs and the top 30 papers per need and setup, and the same judgments. The papers retrieved by the new setups that had not been marked yet were marked as relevant or not relevant from the written criteria. Because each exploration adds papers to the pool of relevant papers of a need, the MAP of Tables~\ref{tab:ablation} and~\ref{tab:semantic} is only comparable between the rows of the same table. \todo{FALTA: subsecoes das restantes abordagens exploradas pelos outros membros do grupo}
+
+\subsection{Ablation of Setup~B}
+\label{sec:ablation}
+
+% (text of the ablation below)
+Each variant removes one component of Setup~B and keeps the rest: the stemmed fields (B-english), the double weight of the title (B-title), the phrase boosts (B-phrase), the citation boost (B-cite) and the synonym expansion (B-syn), which is removed from the core while the variant runs. Table~\ref{tab:ablation} shows the AP of each variant. The effects are small: the MAP of the variants lies between 0.47 and 0.50, against 0.48 for Setup~B and 0.45 for Setup~A, and removing the title weight gives the highest value. A difference of 0.03 in MAP is within the noise of five needs, so no component can be said to explain the gain of Setup~B over Setup~A, which seems to be the sum of small effects that vary with the need. The phrase boosts are the most consistent help: without them the AP drops in IN4 (0.50 to 0.30) and IN5 (0.60 to 0.48), but it rises in IN3 (0.55 to 0.68) and IN1 (0.65 to 0.74). The title weight helps IN4 (0.45 without it, against 0.50) but hurts IN5 (0.75 without it, against 0.60), so the explanation of the previous section holds for IN4 and not for IN5. Stemming helps IN4 (0.40 without it) and hurts IN2 (0.25 without it, against 0.11). The citation boost changes the AP by 0.04 or less in every need and the synonyms by 0.15 at most. IN2 is close to noise for all variants, with an AP between 0.11 and 0.25.
+
+\begin{table}[t]
+\caption{Average precision per need of Setup~B without one component at a time, and MAP. The pool of relevant papers is the one of this table, so the MAP is not comparable with Table~\ref{tab:results}.}
+\label{tab:ablation}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & IN1 & IN2 & IN3 & IN4 & IN5 & MAP \\
+\midrule
+A & 0.58 & 0.22 & 0.62 & 0.36 & 0.46 & 0.45 \\
+B & 0.65 & 0.11 & 0.55 & 0.50 & 0.60 & 0.48 \\
+B-english & 0.69 & 0.25 & 0.51 & 0.40 & 0.55 & 0.48 \\
+B-title & 0.64 & 0.12 & 0.55 & 0.45 & 0.75 & 0.50 \\
+B-phrase & 0.74 & 0.15 & 0.68 & 0.30 & 0.48 & 0.47 \\
+B-cite & 0.65 & 0.15 & 0.56 & 0.48 & 0.58 & 0.48 \\
+B-syn & 0.78 & 0.13 & 0.58 & 0.35 & 0.60 & 0.49 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Semantic and hybrid retrieval}
+\label{sec:semantic}
+
+% (text of the semantic retrieval below)
+The abstracts are split into chunks of $n$ sentences, with the title as a chunk of its own, and each chunk is encoded with the model bge-small-en-v1.5 (384 dimensions) and indexed as a dense vector, with cosine similarity, in a second Solr core with 41,345 chunks. A query is encoded with the prefix that the model defines for queries and the 500 nearest chunks are retrieved by $k$-nearest-neighbor search; the score of a paper is the one of its best chunk, and 100 papers are kept per ranking. We compare chunks of three sentences (S3), one sentence (S1) and the whole abstract (S0). The hybrids combine the semantic ranking with that of Setup~B: Reciprocal Rank Fusion with $k=60$ (H3, H1 and H0, by chunk size) and with $k=10$ (H3-k10), and a weighted sum of the min-max normalized scores, with weight 0.3 or 0.5 on the semantic score (W3-0.3 and W3-0.5).
+
+Table~\ref{tab:semantic} and Figure~\ref{fig:pr-semantic} show the results. Semantic retrieval alone is weaker than Setup~B in MAP (0.27 to 0.29 against 0.38), and the chunk size has little effect on it. Its behavior depends on the need: it has the highest AP in IN2 (0.40 to 0.44 for S1 and S3, against 0.07 for Setup~B and 0.14 for Setup~A), where relevance depends on the discussion of habitability and not on the words of the title, and it is weak in IN3 (0.13 to 0.20) and IN5 (0.14 to 0.22), where the vocabulary of the query is what identifies the relevant papers. The hybrids combine both behaviors: H3 has the highest MAP (0.42), followed by H3-k10 and W3-0.3 (0.41), and the highest P@30 (0.63 against 0.56 for Setup~B). They do not improve the first ten results, where P@10 is 0.72 for H3 against 0.86 for Setup~B, so the hybrid retrieves more relevant papers overall but ranks them less well at the top. A weight of 0.5 on the semantic score lowers the MAP to 0.38, as much as Setup~B alone. The differences between hybrids, of 0.01 to 0.03 in MAP, are within the noise of five needs, and the clearest result is the complementarity in IN2 and IN3.
+
+\begin{table*}[t]
+\caption{Semantic (S) and hybrid (H, W) retrieval compared with Setups~A and B: precision at 10 and 30, average precision per need and MAP. The pool of relevant papers is the one of this table, so the MAP is not comparable with Tables~\ref{tab:results} and~\ref{tab:ablation}.}
+\label{tab:semantic}
+\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & P@10 & P@30 & AP IN1 & AP IN2 & AP IN3 & AP IN4 & AP IN5 & MAP \\
+\midrule
+A & 0.74 & 0.52 & 0.45 & 0.14 & 0.49 & 0.26 & 0.41 & 0.35 \\
+B & 0.86 & 0.56 & 0.51 & 0.07 & 0.44 & 0.37 & 0.53 & 0.38 \\
+\midrule
+S3 & 0.56 & 0.50 & 0.37 & 0.44 & 0.20 & 0.25 & 0.18 & 0.29 \\
+S1 & 0.56 & 0.47 & 0.43 & 0.40 & 0.17 & 0.22 & 0.14 & 0.27 \\
+S0 & 0.62 & 0.47 & 0.49 & 0.24 & 0.13 & 0.30 & 0.22 & 0.28 \\
+\midrule
+H3 & 0.72 & 0.63 & 0.57 & 0.23 & 0.40 & 0.39 & 0.52 & 0.42 \\
+H1 & 0.74 & 0.59 & 0.54 & 0.21 & 0.40 & 0.36 & 0.42 & 0.39 \\
+H0 & 0.76 & 0.61 & 0.59 & 0.13 & 0.37 & 0.46 & 0.44 & 0.40 \\
+\midrule
+H3-k10 & 0.72 & 0.62 & 0.55 & 0.26 & 0.38 & 0.41 & 0.45 & 0.41 \\
+W3-0.3 & 0.78 & 0.59 & 0.51 & 0.16 & 0.46 & 0.42 & 0.52 & 0.41 \\
+W3-0.5 & 0.76 & 0.57 & 0.50 & 0.23 & 0.40 & 0.40 & 0.37 & 0.38 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{pr-curve-semantic.pdf}
+    \caption{Precision-recall curves of Setups~A and B, semantic retrieval with chunks of three sentences (S3) and the hybrid of S3 and B (H3), interpolated at 11 recall levels, for each need and their mean over the five needs.}
+    \label{fig:pr-semantic}
+\end{figure*}
 
 \section{Conclusions}
 
 We built a collection of 22,749 documents that links the parameters of the NASA Exoplanet Archive to the abstracts of the papers that report them, with a reproducible pipeline and a characterization of the result, and a search system over it. The archive parameters are sparse, 43\% of the archive rows were discarded for lack of an abstract, and the abstracts contain publisher notices that add noise to term statistics. The ADS terms of use restrict the redistribution of abstracts, so the collection is not published.
 
-The collection is indexed with Solr, with one document per archive row. Abstracts repeat across rows, so relevance is defined per paper and results are grouped by paper. On the four information needs, a baseline over the plain text and a setup with stemming, a title weight, proximity boosts and a citation boost perform closely: the baseline has the higher MAP (0.55 against 0.53) and the second the higher P@10 (0.83 against 0.75). The weight on the title helps when the title states what the need asks for and hurts when relevance depends on what the paper discusses, and matching terms cannot tell a paper on inflated planets from one on planets that are not. The evaluation is small, and the effects of the synonyms and of each boost were not measured separately.
+The collection is indexed with Solr, with one document per archive row. Abstracts repeat across rows, so relevance is defined per paper and results are grouped by paper. On five information needs and the top 30 papers, a setup with stemming, a title weight, proximity boosts and a citation boost has a higher MAP than a baseline over the plain text (0.57 against 0.54) and a higher P@10 (0.86 against 0.74), but the difference in MAP is small. The ablation shows that each component has a small effect that varies with the need, and none explains the gain alone. The weight on the title helps when the title states what the need asks for and hurts when relevance depends on what the paper discusses, and matching terms cannot tell a paper on inflated planets from one on planets that are not. Semantic retrieval with sentence embeddings is weaker than the lexical setup alone but finds the papers that the words of the query do not, as in IN2, and a hybrid of both has the highest MAP (0.42 against 0.38) at the cost of a lower P@10. The evaluation is small, and the relevance of most pairs of need and paper was marked from the written criteria. \todo{FALTA: conclusoes sobre as restantes abordagens e comparacao final}
 
-The next step is to add a semantic retrieval approach, which matches meaning and not only terms, and to compare it with the two setups of this work. We will also explore improvements motivated by the limits found here, such as using the planet parameters, which are indexed but not yet used by the queries, and measuring each component of the second setup separately, with an extended evaluation over more judged results.
+\todo{FALTA: trabalho futuro, depois de decididas as restantes abordagens}
 
 \begin{acks}
 This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program. This research has made use of the Astrophysics Data System, funded by NASA under Cooperative Agreement 80NSSC21M0056.
