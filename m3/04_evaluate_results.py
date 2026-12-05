@@ -108,6 +108,7 @@ def plot(curves, raw, out_path):
     fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4 * nrows), squeeze=False)
     palette = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     colors = {setup: palette[i % len(palette)] for i, setup in enumerate(setups)}
+    dashes = {setup: "-" if i < len(palette) else "--" for i, setup in enumerate(setups)}  # repeated colors are dashed
     for ax, panel in zip(axes.flat, panels):
         for setup in setups:
             if panel == "Mean":
@@ -118,7 +119,7 @@ def plot(curves, raw, out_path):
                 label = f"Setup {setup}"
                 recall, precision = zip(*raw[(panel, setup)])
                 ax.scatter(recall, precision, s=18, alpha=0.5, color=colors[setup])
-            ax.plot(RECALL_LEVELS, y, marker="o", markersize=4, color=colors[setup], label=label)
+            ax.plot(RECALL_LEVELS, y, marker="o", markersize=4, color=colors[setup], linestyle=dashes[setup], label=label)
         ax.set_title("Mean over needs (11-point interpolated)" if panel == "Mean" else f"{panel}")
         ax.set_xlabel("Recall")
         ax.set_ylabel("Precision")

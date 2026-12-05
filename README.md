@@ -72,7 +72,7 @@ python m3/05_run_ablation.py                    # setup B without one component 
 
 The same `make -C m3` targets exist as in M2, plus `make -C m3 ablation`. To evaluate other results, pass the labeled file: `python m3/04_evaluate_results.py m3/evaluation/ablation_b/results_labeled.csv`.
 
-The semantic retrieval needs `pip install sentence-transformers` and a second core, `exoplanets_semantic`, that holds one document per chunk of an abstract with its embedding (bge-small):
+The semantic retrieval needs `pip install sentence-transformers` and a second core, `exoplanets_semantic`, that holds one document per chunk of an abstract with its embedding (bge-small). `docker compose -f m3/docker-compose.yml up -d` creates both cores:
 
 ```
 python m3/semantic/01_create_schema.py          # vector field of the exoplanets_semantic core
