@@ -32,8 +32,8 @@ SETUPS = {
     },
 }
 
-OUT = Path(__file__).parent / "evaluation" / "results.csv"
-OUT.parent.mkdir(exist_ok=True)
+OUT = Path(__file__).parent / "evaluation" / "baseline" / "results.csv"
+OUT.parent.mkdir(parents=True, exist_ok=True)
 with open(OUT, "w", newline="", encoding="utf-8") as f:
     out = csv.writer(f)
     out.writerow(["need", "setup", "rank", "bibcode", "score", "title", "abstract", "relevant"])
@@ -46,4 +46,4 @@ with open(OUT, "w", newline="", encoding="utf-8") as f:
             for rank, group in enumerate(response.json()["grouped"]["bibcode"]["groups"], 1):
                 doc = group["doclist"]["docs"][0]
                 out.writerow([need, setup, rank, doc["bibcode"], round(doc["score"], 2), doc["title"], doc["abstract"], ""])
-print(f"Saved {len(NEEDS) * len(SETUPS) * TOP} results to m3/evaluation/results.csv")
+print(f"Saved {len(NEEDS) * len(SETUPS) * TOP} results to m3/evaluation/baseline/results.csv")

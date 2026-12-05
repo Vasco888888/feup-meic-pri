@@ -9,8 +9,8 @@
 #   make up     start Solr and wait until the exoplanets core answers
 #   make schema create the fields and analyzers
 #   make index  load data/processed/collection.jsonl
-#   make queries run the information needs and save the top 30 papers to evaluation/results.csv (needs the index)
-#   make evaluate compute the precision metrics, AP, MAP and the precision-recall curves from evaluation/results_labeled.csv
+#   make queries run the information needs and save the top 30 papers to evaluation/baseline/results.csv (needs the index)
+#   make evaluate compute the precision metrics, AP, MAP and the precision-recall curves from evaluation/baseline/results_labeled.csv
 #   make ablation run setup B without one component at a time, top 30 in evaluation/ablation_b/results.csv
 #   make down   stop Solr (the index is kept in a Docker volume)
 #
@@ -33,7 +33,7 @@ help:
 	@echo "make up      start Solr and wait until the core answers"
 	@echo "make schema  create the fields and analyzers"
 	@echo "make index   load the collection"
-	@echo "make queries run the information needs and save the top 30 to evaluation/results.csv"
+	@echo "make queries run the information needs and save the top 30 to evaluation/baseline/results.csv"
 	@echo "make evaluate compute the precision metrics, AP, MAP and the precision-recall curves"
 	@echo "make ablation run the ablation of setup B, top 30 in evaluation/ablation_b/results.csv"
 	@echo "make down    stop Solr"

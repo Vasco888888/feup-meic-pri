@@ -60,13 +60,13 @@ With `make` installed, `make -C m2` runs the three steps (starts Solr, creates t
 
 ### M3: search system
 
-The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/` (the main comparison), `m3/evaluation/ablation_b/` and `m3/evaluation/semantic/`.
+The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/` and `m3/evaluation/semantic/`.
 
 ```
 python m3/01_create_schema.py                   # fields and analyzers
 python m3/02_index_collection.py                # collection.jsonl -> Solr, one document per row
-python m3/03_run_queries.py                     # run queries and save the top 30 results to m3/evaluation/
-python m3/04_evaluate_results.py                # metrics and curves from the labeled results -> m3/evaluation/
+python m3/03_run_queries.py                     # run queries and save the top 30 results to m3/evaluation/baseline/
+python m3/04_evaluate_results.py                # metrics and curves from the labeled results -> m3/evaluation/baseline/
 python m3/05_run_ablation.py                    # setup B without one component at a time -> m3/evaluation/ablation_b/
 ```
 

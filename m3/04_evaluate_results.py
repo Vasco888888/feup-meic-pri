@@ -1,6 +1,6 @@
 """Compute retrieval metrics from the manually labeled results.
 
-Reads evaluation/results_labeled.csv (the `relevant` column must be filled with 1/0) and, for each
+Reads evaluation/baseline/results_labeled.csv (the `relevant` column must be filled with 1/0) and, for each
 information need and each retrieval setup, computes:
 
   * P@5, P@10, P@20 and P@30 - precision in the top 5 / 10 / 20 / 30 results
@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-DEFAULT_INPUT = Path(__file__).parent / "evaluation" / "results_labeled.csv"
+DEFAULT_INPUT = Path(__file__).parent / "evaluation" / "baseline" / "results_labeled.csv"
 CUTOFFS = (5, 10, 20, 30)
 RECALL_LEVELS = np.linspace(0, 1, 11)
 
