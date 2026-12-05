@@ -1,9 +1,10 @@
 """Run the information needs with semantic and hybrid retrieval and save the top 30 papers.
 
 Setups: A and B (as in m3/03_run_queries.py, so that all are judged and pooled together),
-S (semantic: chunks of 3 sentences embedded with bge-small, nearest chunk of each paper) and
-H-B / H-A (hybrid: reciprocal rank fusion of S with B / with A). Saved in the same format as
-03_run_queries.py to evaluation/semantic/results.csv; the empty `relevant` column is filled later.
+S<n> (semantic: chunks of n sentences embedded with bge-small, nearest chunk of each paper; n = 0
+is the whole abstract) and H<n> (hybrid: reciprocal rank fusion of S<n> with B). Saved in the same
+format as 03_run_queries.py to evaluation/semantic/results.csv; the empty `relevant` column is
+filled later. The chunk sizes must have been indexed with 02_index_chunks.py.
 """
 import csv
 import json
@@ -17,7 +18,7 @@ BM25 = "http://localhost:8983/solr/exoplanets/select"
 SEMANTIC = "http://localhost:8983/solr/exoplanets_semantic/select"
 MODEL = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
-CHUNK_SIZE = 3
+CHUNK_SIZES = (3, 1, 0)
 TOP = 30
 DEPTH = 100  # papers taken from each ranking before fusion
 RRF_K = 60
@@ -48,10 +49,9 @@ def bm25(query, params):
             for g in response.json()["grouped"]["bibcode"]["groups"]]
 
 
-def semantic(query):
-    vector = model.encode(QUERY_PREFIX + query, normalize_embeddings=True).tolist()
+def semantic(vector, size):
     response = requests.post(SEMANTIC, data={
-        "q": f"{{!knn f=vector topK=500}}{vector}", "fq": f"size:{CHUNK_SIZE}",
+        "q": f"{{!knn f=vector topK=500}}{vector}", "fq": f"size:{size}",
         "fl": "bibcode,score", "rows": 500})
     response.raise_for_status()
     best = {}
@@ -81,11 +81,16 @@ with open(OUT, "w", newline="", encoding="utf-8") as f:
     out = csv.writer(f)
     out.writerow(["need", "setup", "rank", "bibcode", "score", "title", "abstract", "relevant"])
     for need, query in NEEDS.items():
-        a, b, s = bm25(query, A), bm25(query, B), semantic(query)
-        rankings = {"A": a, "B": b, "S": s, "H-B": fuse(s, b), "H-A": fuse(s, a)}
+        vector = model.encode(QUERY_PREFIX + query, normalize_embeddings=True).tolist()
+        b = bm25(query, B)
+        rankings = {"A": bm25(query, A), "B": b}
+        for size in CHUNK_SIZES:
+            rankings[f"S{size}"] = semantic(vector, size)
+        for size in CHUNK_SIZES:
+            rankings[f"H{size}"] = fuse(rankings[f"S{size}"], b)
         for setup, ranking in rankings.items():
             for rank, (bibcode, score) in enumerate(ranking[:TOP], 1):
                 title, abstract = papers[bibcode]
                 out.writerow([need, setup, rank, bibcode, round(score, 4 if setup.startswith("H") else 2),
                               title, abstract, ""])
-print(f"Saved {len(NEEDS) * 5 * TOP} results to m3/evaluation/semantic/results.csv")
+print(f"Saved {len(NEEDS) * (2 + 2 * len(CHUNK_SIZES)) * TOP} results to m3/evaluation/semantic/results.csv")
