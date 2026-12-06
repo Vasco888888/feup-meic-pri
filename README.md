@@ -82,7 +82,7 @@ python m3/semantic/03_run_queries.py            # semantic and hybrid retrieval 
 
 The individual explorations are in `m3/explorations/`. Each script writes results then can be evaluated with `m3/04_evaluate_results.py`.
 
-**Cross-encoder reranking** (`m3/explorations/reranking.py`): fetches the top-100 candidates from Setup B and reranks them with `cross-encoder/ms-marco-MiniLM-L-6-v2`, which scores each (query, title+abstract) pair jointly. Results in `m3/evaluation/explorations/reranking/`.
+**Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/explorations/reranking/`.
 
 ```
 python m3/explorations/reranking.py
