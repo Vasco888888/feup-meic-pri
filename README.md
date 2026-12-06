@@ -80,6 +80,15 @@ python m3/semantic/02_index_chunks.py 3 1 0     # chunks of 3, 1 and 0 (whole ab
 python m3/semantic/03_run_queries.py            # semantic and hybrid retrieval -> m3/evaluation/semantic/
 ```
 
+The individual explorations are in `m3/explorations/`. Each script writes results then can be evaluated with `m3/04_evaluate_results.py`.
+
+**Cross-encoder reranking** (`m3/explorations/reranking.py`): fetches the top-100 candidates from Setup B and reranks them with `cross-encoder/ms-marco-MiniLM-L-6-v2`, which scores each (query, title+abstract) pair jointly. Results in `m3/evaluation/explorations/reranking/`.
+
+```
+python m3/explorations/reranking.py
+python m3/04_evaluate_results.py m3/evaluation/explorations/reranking/results_labeled.csv
+```
+
 ## Report
 
 The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1` and `m2`.
