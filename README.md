@@ -89,6 +89,14 @@ python m3/explorations/reranking.py
 python m3/04_evaluate_results.py m3/evaluation/explorations/reranking/results_labeled.csv
 ```
 
+**Metadata filtering** (`m3/explorations/metadata_filtering.py`): the needs that state physical conditions (IN2: `st_teff` < 4000 K and `pl_rade` < 2; IN3: `pl_rade` >= 8 and `pl_orbper` < 10 d) restrict Setup B with a filter query on the planet parameters. `B-filter` drops the rows with a missing value, `B-filter-missing` keeps them, and `B-boost` multiplies the score of the rows that meet the conditions by 1.2 instead of filtering. The other needs are run as Setup B. Results in `m3/evaluation/explorations/metadata_filtering/`; `plot_metadata_filtering.py` draws the figure of the report (`report/pr-curve-metadata.pdf`).
+
+```
+python m3/explorations/metadata_filtering.py
+python m3/04_evaluate_results.py m3/evaluation/explorations/metadata_filtering/results_labeled.csv
+python m3/explorations/plot_metadata_filtering.py
+```
+
 ## Report
 
 The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1` and `m2`.

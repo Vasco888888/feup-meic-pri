@@ -447,6 +447,45 @@ W3-0.5 & 0.76 & 0.57 & 0.50 & 0.23 & 0.40 & 0.40 & 0.37 & 0.38 \\
     \label{fig:pr-semantic}
 \end{figure*}
 
+\subsection{Metadata filtering}
+\label{sec:metadata}
+
+% (text of the metadata filtering below)
+Each document holds the planet and star parameters of its row, but Setups~A and B only search the text. Two needs state physical conditions that can be written as filters on those parameters: IN2 asks for rocky planets around M dwarfs (\texttt{st\_teff} $<$ 4000\,K and \texttt{pl\_rade} $<$ 2\,$R_\oplus$) and IN3 for inflated hot Jupiters (\texttt{pl\_rade} $\geq$ 8\,$R_\oplus$ and \texttt{pl\_orbper} $<$ 10\,days). The thresholds come from the definition of the needs, not from the judgments. We expect the filters to remove papers that match the words of the query but are about other planets, while the missing values (43\% of the rows have no radius) may also remove relevant papers. A filter applies to rows, so a paper is kept when one of its rows meets every condition. We compare a strict filter, where a missing value fails the condition (B-filter), a lenient one, where it passes (B-filter-missing), and a boost that multiplies the score of the rows that meet the conditions by 1.2 instead of removing the others (B-boost). The factor was chosen before the judgments: with a factor of 2 the ranking of IN2 is the same as with the strict filter, because the scores of the top 30 of Setup~B only range from about 23 to 35. The other needs are run as Setup~B.
+
+Table~\ref{tab:metadata} and Figure~\ref{fig:pr-metadata} show the results, with the MAP only comparable between the rows of the table. The filters have no effect on IN3, because the 30 papers of Setup~B already have a row of a hot Jupiter, and the whole difference comes from IN2. There, Setup~B retrieves 5 of the 15 relevant papers of the pool and the filters retrieve 10, which raises the AP from 0.10 to 0.24 (strict) and 0.22 (lenient). The strict filter removes 19 of the 30 papers of Setup~B, most of them on giant planets or mini-Neptunes, but also two relevant papers, on GJ~832\,c, a planet found by radial velocities with no measured radius, and on GJ~667\,C, with no temperature or radius, as 4 of the 15 relevant papers have no row with both values. The lenient filter removes 9 papers and none of them is relevant. The boost keeps the 5 relevant papers of Setup~B, including the two lost by the strict filter, but retrieves 9 in total, with an AP of 0.20. The MAP rises from 0.55 to 0.57 and the P@10 is the same, so the gain is clear in one need but small over the five, and the parameters are most useful for needs that state physical conditions that the words of the query do not.
+
+\begin{table}[tbp]
+\caption{Metadata filtering: P@10, P@30, AP in IN2 and MAP, and the relevance (R or N) of the top 30 papers of IN2.}
+\label{tab:metadata}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & P@10 & P@30 & AP IN2 & MAP \\
+\midrule
+A & 0.74 & 0.52 & 0.20 & 0.50 \\
+B & 0.86 & 0.56 & 0.10 & 0.55 \\
+B-filter & 0.84 & 0.59 & 0.24 & 0.57 \\
+B-filter-missing & 0.86 & 0.59 & 0.22 & 0.57 \\
+B-boost & 0.84 & 0.59 & 0.20 & 0.57 \\
+\midrule
+B & \multicolumn{4}{l}{\texttt{NNNNRNNRRRNNRNNNNNNNNNNNNNNNNN}} \\
+B-filter & \multicolumn{4}{l}{\texttt{NNNRRRNNNNNRNRRNNNRNNRNNNNRNRN}} \\
+B-filter-missing & \multicolumn{4}{l}{\texttt{NNNNRNRRRNRNNNNNNNNNNRNNRNRRRN}} \\
+B-boost & \multicolumn{4}{l}{\texttt{NNNRRNRNNNNNNNRNRNRRRNNNNNNRNN}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=\columnwidth]{pr-curve-metadata.pdf}
+    \caption{Precision-recall curves of Setups~A and B and of the strict (B-filter) and lenient (B-filter-missing) filters, interpolated at 11 recall levels, for IN2 and the mean over the five needs.}
+    \label{fig:pr-metadata}
+\end{figure}
+
+\clearpage
+
 \section{Conclusions}
 
 We built a collection of 22,749 documents that links the parameters of the NASA Exoplanet Archive to the abstracts of the papers that report them, with a reproducible pipeline and a characterization of the result, and a search system over it. The archive parameters are sparse, 43\% of the archive rows were discarded for lack of an abstract, and the abstracts contain publisher notices that add noise to term statistics. The ADS terms of use restrict the redistribution of abstracts, so the collection is not published.
