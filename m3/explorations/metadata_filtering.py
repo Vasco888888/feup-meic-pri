@@ -21,8 +21,18 @@ the rows), so two variants are compared:
   B-filter          a row with a missing value fails the condition (strict)
   B-filter-missing  a row with a missing value passes the condition (lenient)
 
+A filter removes every paper whose rows do not meet the conditions. A third variant boosts
+instead of filtering, so a paper with a strong text match but missing or different parameters
+can still be ranked:
+
+  B-boost           the score of a row that meets every condition is multiplied by 1.2
+
+With a factor of 2 the top 30 of IN2 is the same as B-filter, because the scores in B's top 30
+only range from about 23 to 35. The factor 1.2 keeps about two thirds of the papers of both B and
+B-filter, and was chosen from this overlap, before looking at the relevance judgments.
+
 Setups written to the results file for pooled evaluation with ../04_evaluate_results.py:
-  A, B, B-filter, B-filter-missing
+  A, B, B-filter, B-filter-missing, B-boost
 
 Usage: python m3/explorations/metadata_filtering.py
 Saves to m3/evaluation/explorations/metadata_filtering/results.csv.
@@ -70,6 +80,18 @@ def filters(need, allow_missing):
     return {"fq": " AND ".join(clauses)} if clauses else {}
 
 
+BOOST = 1.2
+
+
+def boost(need):
+    """Multiply the score of the rows that meet every condition (query() is 0 for the others)."""
+    conditions = CONDITIONS.get(need, {})
+    if not conditions:
+        return {}
+    cond = " AND ".join(f"{field}:{value}" for field, value in conditions.items())
+    return {"boost": f"if(query($cond,0),{BOOST},1)", "cond": cond}
+
+
 def fetch(query, params):
     response = requests.get(SELECT, params={
         "q": query, "defType": "edismax", "fl": "bibcode,title,abstract,score", "rows": TOP,
@@ -91,6 +113,7 @@ with open(OUT, "w", newline="", encoding="utf-8") as f:
             "B": B,
             "B-filter": {**B, **filters(need, allow_missing=False)},
             "B-filter-missing": {**B, **filters(need, allow_missing=True)},
+            "B-boost": {**B, **boost(need)},
         }
         for setup, params in setups.items():
             for rank, doc in enumerate(fetch(query, params), 1):
