@@ -60,7 +60,7 @@ With `make` installed, `make -C m2` runs the three steps (starts Solr, creates t
 
 ### M3: search system
 
-The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/` and `m3/evaluation/semantic/`.
+The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/`, `m3/evaluation/semantic/`, `m3/evaluation/metadata_filtering/` and `m3/evaluation/reranking/`.
 
 ```
 python m3/01_create_schema.py                   # fields and analyzers
@@ -82,18 +82,18 @@ python m3/semantic/03_run_queries.py            # semantic and hybrid retrieval 
 
 The individual explorations are in `m3/explorations/`. Each script writes results then can be evaluated with `m3/04_evaluate_results.py`.
 
-**Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/explorations/reranking/`.
+**Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/reranking/`.
 
 ```
 python m3/explorations/reranking.py
-python m3/04_evaluate_results.py m3/evaluation/explorations/reranking/results_labeled.csv
+python m3/04_evaluate_results.py m3/evaluation/reranking/results_labeled.csv
 ```
 
-**Metadata filtering** (`m3/explorations/metadata_filtering.py`): the needs that state physical conditions (IN2: `st_teff` < 4000 K and `pl_rade` < 2; IN3: `pl_rade` >= 8 and `pl_orbper` < 10 d) restrict Setup B with a filter query on the planet parameters. `B-filter` drops the rows with a missing value, `B-filter-missing` keeps them, and `B-boost` multiplies the score of the rows that meet the conditions by 1.2 instead of filtering. The other needs are run as Setup B. Results in `m3/evaluation/explorations/metadata_filtering/`; `plot_metadata_filtering.py` draws the figure of the report (`report/pr-curve-metadata.pdf`).
+**Metadata filtering** (`m3/explorations/metadata_filtering.py`): the needs that state physical conditions (IN2: `st_teff` < 4000 K and `pl_rade` < 2; IN3: `pl_rade` >= 8 and `pl_orbper` < 10 d) restrict Setup B with a filter query on the planet parameters. `B-filter` drops the rows with a missing value, `B-filter-missing` keeps them, and `B-boost` multiplies the score of the rows that meet the conditions by 1.2 instead of filtering. The other needs are run as Setup B. Results in `m3/evaluation/metadata_filtering/`; `plot_metadata_filtering.py` draws the figure of the report (`report/pr-curve-metadata.pdf`).
 
 ```
 python m3/explorations/metadata_filtering.py
-python m3/04_evaluate_results.py m3/evaluation/explorations/metadata_filtering/results_labeled.csv
+python m3/04_evaluate_results.py m3/evaluation/metadata_filtering/results_labeled.csv
 python m3/explorations/plot_metadata_filtering.py
 ```
 

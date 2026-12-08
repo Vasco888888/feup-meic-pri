@@ -5,7 +5,7 @@ needs. Curves are interpolated at 11 recall levels against the pool of the explo
 functions of ../04_evaluate_results.py.
 
 Usage: python m3/explorations/plot_metadata_filtering.py
-Reads m3/evaluation/explorations/metadata_filtering/results_labeled.csv and saves
+Reads m3/evaluation/metadata_filtering/results_labeled.csv and saves
 report/pr-curve-metadata.pdf.
 """
 import importlib.util
@@ -22,7 +22,7 @@ spec = importlib.util.spec_from_file_location("evaluation", ROOT / "m3" / "04_ev
 evaluation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(evaluation)
 
-INPUT = ROOT / "m3" / "evaluation" / "explorations" / "metadata_filtering" / "results_labeled.csv"
+INPUT = ROOT / "m3" / "evaluation" / "metadata_filtering" / "results_labeled.csv"
 OUT = ROOT / "report" / "pr-curve-metadata.pdf"
 STYLES = {
     "A": ("#1f77b4", "o", "-"),

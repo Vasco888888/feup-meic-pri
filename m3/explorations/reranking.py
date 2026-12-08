@@ -17,7 +17,7 @@ Setups written to the results file for pooled evaluation with ../04_evaluate_res
   BS-rerank — B + semantic candidates reranked by the cross-encoder
 
 Usage: python m3/explorations/reranking.py
-Saves to m3/evaluation/explorations/reranking/results.csv.
+Saves to m3/evaluation/reranking/results.csv.
 """
 import csv
 import json
@@ -103,7 +103,7 @@ with open(ROOT / "data" / "processed" / "collection.jsonl", encoding="utf-8") as
 bi_encoder = SentenceTransformer(BI_MODEL)
 cross_encoder = CrossEncoder(CE_MODEL)
 
-OUT = Path(__file__).resolve().parents[1] / "evaluation" / "explorations" / "reranking" / "results.csv"
+OUT = Path(__file__).resolve().parents[1] / "evaluation" / "reranking" / "results.csv"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
 with open(OUT, "w", newline="", encoding="utf-8") as f:

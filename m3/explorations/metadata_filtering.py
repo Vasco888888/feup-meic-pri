@@ -35,7 +35,7 @@ Setups written to the results file for pooled evaluation with ../04_evaluate_res
   A, B, B-filter, B-filter-missing, B-boost
 
 Usage: python m3/explorations/metadata_filtering.py
-Saves to m3/evaluation/explorations/metadata_filtering/results.csv.
+Saves to m3/evaluation/metadata_filtering/results.csv.
 """
 import csv
 from pathlib import Path
@@ -100,7 +100,7 @@ def fetch(query, params):
     return [g["doclist"]["docs"][0] for g in response.json()["grouped"]["bibcode"]["groups"]]
 
 
-OUT = Path(__file__).resolve().parents[1] / "evaluation" / "explorations" / "metadata_filtering" / "results.csv"
+OUT = Path(__file__).resolve().parents[1] / "evaluation" / "metadata_filtering" / "results.csv"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
 n_rows = 0
