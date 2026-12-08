@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if result and result.query %}{{ result.query }} · {% endif %}Exoplanet Literature Search</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<script>
+  /* filters sidebar: open on wide screens unless closed before, closed on small screens */
+  document.body.className = !matchMedia('(max-width: 860px)').matches && localStorage.getItem('filters') !== 'closed'
+    ? 'filters-open' : 'filters-closed';
+</script>
+<div class="sky" aria-hidden="true"></div>
+
+<form method="get" action="{{ url_for('index') }}">
+  {# keep the selected facet values when the form is submitted #}
+  {% if result %}{% for facet in result.facets %}{% for bucket in facet.buckets if bucket.selected %}
+  <input type="hidden" name="{{ facet.field }}" value="{{ bucket.value }}">
+  {% endfor %}{% endfor %}{% endif %}
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="logo" aria-hidden="true"><span class="ring"></span></span>
+        <span>
+          <span class="brand-name">Exoplanet Literature Search</span>
+          <span class="brand-sub">The papers behind the parameters of the NASA Exoplanet Archive</span>
+        </span>
+      </a>
+
+      <div class="masthead-tools">
+        <div class="searchbar">
+          <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="Search papers, e.g. habitable zone rocky planet M dwarf" aria-label="Query" {% if not args.get('q') %}autofocus{% endif %}>
+          <button type="submit" class="btn-primary search-btn" aria-label="Search" title="Search">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="page">
+  <div class="toolbar">
+    {# only on small screens, where the filters are a drawer #}
+    <button type="button" class="filters-btn" aria-controls="filters" aria-expanded="false" data-toggle-filters>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      Filters
+      {% if result and result.active_filters %}<span class="badge" title="Filters are active"></span>{% endif %}
+    </button>
+    <nav class="needs" aria-label="Information needs">
+      {% for code, name, query in examples %}
+      <a class="need{% if args.get('q', '').strip() == query %} active{% endif %}" href="{{ url_with(q=query) }}" title="Search: {{ query }}">
+        <span class="need-code">{{ code }}</span>
+        <span class="need-name">{{ name }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  <div class="backdrop" data-close-filters></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="filters">
+      <div class="sidebar-head">
+        <button type="button" class="icon-btn collapse-btn" aria-controls="filters" aria-expanded="true" aria-label="Close sidebar" title="Close sidebar" data-toggle-filters>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+          {% if result and result.active_filters %}<span class="badge" title="Filters are active"></span>{% endif %}
+        </button>
+        <span class="sidebar-title">Filters</span>
+      </div>
+
+      {# shown when the sidebar is closed: each icon opens it at its section #}
+      <nav class="rail" aria-label="Filter sections">
+        <button type="button" class="icon-btn" data-open-section="sec-results" title="Ranking and sort" aria-label="Ranking and sort">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-open-section="sec-presets" title="Presets" aria-label="Presets">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-open-section="sec-planet" title="Planet and star" aria-label="Planet and star">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-20 12 12)"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-open-section="sec-discovery" title="Discovery" aria-label="Discovery">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l12-5 2 5-12 5z"/><path d="M10 13l-3 7M12 12.5l3 7.5"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-open-section="sec-symbols" title="Symbols" aria-label="Symbols">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 5H7l6 7-6 7h10"/></svg>
+        </button>
+        <button type="button" class="icon-btn" data-open-section="sec-legend" title="Host star color" aria-label="Host star color">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
+        </button>
+      </nav>
+
+      <div class="sidebar-body">
+
+      <section class="panel result-options" id="sec-results">
+        <h2>Results</h2>
+        <label>Ranking
+          <select name="setup" onchange="this.form.submit()">
+            {% for key, setup in setups.items() %}
+            <option value="{{ key }}" title="{{ setup.label }}" {% if result and result.setup == key %}selected{% endif %}>{{ setup.label.split(' (')[0] }}</option>
+            {% endfor %}
+          </select>
+          {% set current = setups[result.setup if result else args.get('setup', 'B')] or setups['B'] %}
+          <span class="hint">{{ current.label.split(' (')[1].rstrip(')') }}</span>
+        </label>
+        <label>Sort by
+          <select name="sort" onchange="this.form.submit()">
+            {% for key, sort in sorts.items() %}
+            <option value="{{ key }}" {% if result and result.sort == key %}selected{% endif %}>{{ sort[0] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </section>
+
+      <section class="panel" id="sec-presets">
+        <h2>Presets</h2>
+        {% for name, values in presets %}
+        <a class="chip chip-preset" href="{{ preset_url(values) }}">{{ name }}</a>
+        {% endfor %}
+      </section>
+
+      <section class="panel" id="sec-planet">
+        <h2>Planet and star</h2>
+        {% for field, label, unit in ranges %}
+        <div class="range">
+          <span class="range-label">{{ label }} <span class="muted">({{ unit }})</span></span>
+          <div class="range-inputs">
+            <input type="number" step="any" name="{{ field }}_min" value="{{ args.get(field ~ '_min', '') }}" placeholder="min" aria-label="{{ label }} minimum">
+            <span class="muted">–</span>
+            <input type="number" step="any" name="{{ field }}_max" value="{{ args.get(field ~ '_max', '') }}" placeholder="max" aria-label="{{ label }} maximum">
+          </div>
+        </div>
+        {% endfor %}
+        <label class="toggle">
+          <input type="checkbox" name="strict" value="1" {% if args.get('strict') == '1' %}checked{% endif %}>
+          <span class="switch" aria-hidden="true"></span>
+          <span>Only known values
+            <span class="hint">Off: a planet with a missing value still passes that condition.</span>
+          </span>
+        </label>
+        <div class="panel-actions">
+          <button type="submit" class="btn-primary btn-small">Apply</button>
+          <a class="link" href="{{ url_for('index', q=args.get('q', ''), setup=args.get('setup', 'B'), sort=args.get('sort', 'relevance')) }}">Clear all</a>
+        </div>
+      </section>
+
+      {% if result %}
+      {% for facet in result.facets %}
+      <section class="panel"{% if loop.first %} id="sec-discovery"{% endif %}>
+        <h2>{{ facet.label }}</h2>
+        <ul class="facet">
+          {% for bucket in facet.buckets %}
+          <li>
+            <a href="{{ toggle_facet(facet.field, bucket.value) }}" class="{% if bucket.selected %}selected{% endif %}" title="{{ bucket.value }}">
+              <span class="box" aria-hidden="true"></span>
+              <span class="facet-value">{{ bucket.value }}</span>
+              <span class="count">{{ bucket.papers }}</span>
+            </a>
+          </li>
+          {% else %}
+          <li class="muted">No values</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+      {% endif %}
+
+      <section class="panel symbols" id="sec-symbols">
+        <h2>Symbols</h2>
+        <p class="symbols-intro">Each planet of a paper is shown as</p>
+        <div class="planet symbols-chip"><span class="dot" style="background: #ff7b54"></span><strong>TOI-2285 b</strong><span>1.74 R⊕</span><span>27.27 d</span><span>284 K</span></div>
+        <p class="hint">name, radius, orbital period and equilibrium temperature; the dot is the color of its host star. Hover over a planet for its host, mass, distance and discovery.</p>
+
+        <h3>Planets and stars</h3>
+        <dl>
+          <dt>R⊕, M⊕</dt><dd>radius, mass of the Earth</dd>
+          <dt>R<sub>J</sub>, M<sub>J</sub></dt><dd>radius, mass of Jupiter (also R<sub>Jup</sub>)</dd>
+          <dt>R☉, M☉, L☉</dt><dd>radius, mass, luminosity of the Sun</dd>
+          <dt>R⋆, M⋆</dt><dd>radius, mass of the host star</dd>
+          <dt>T<sub>eq</sub></dt><dd>equilibrium temperature of a planet</dd>
+          <dt>T<sub>eff</sub></dt><dd>effective temperature of a star</dd>
+          <dt>[Fe/H]</dt><dd>metallicity of a star</dd>
+          <dt>log g</dt><dd>surface gravity of a star</dd>
+          <dt>P, e, a</dt><dd>orbital period, eccentricity, semi-major axis</dd>
+        </dl>
+
+        <h3>Units</h3>
+        <dl>
+          <dt>d</dt><dd>days</dd>
+          <dt>K</dt><dd>kelvin</dd>
+          <dt>AU</dt><dd>Earth–Sun distance (150 million km)</dd>
+          <dt>pc</dt><dd>parsec, 3.26 light-years</dd>
+          <dt>ppm</dt><dd>parts per million (transit depth)</dd>
+        </dl>
+
+        <h3>Values</h3>
+        <dl>
+          <dt>1.74 ± 0.08</dt><dd>value and its uncertainty</dd>
+          <dt>0.93<span class="unc"><sup>+0.04</sup><sub>−0.03</sub></span></dt><dd>upper and lower uncertainty</dd>
+          <dt>∼, ≈</dt><dd>about</dd>
+          <dt>≲, ≳</dt><dd>below, above about</dd>
+          <dt>3σ</dt><dd>significance, in standard deviations</dd>
+        </dl>
+      </section>
+
+      <section class="panel legend" id="sec-legend">
+        <h2>Host star color</h2>
+        <div><span class="dot" style="background: #ff7b54"></span>&lt; 3700 K (M)</div>
+        <div><span class="dot" style="background: #ffb26b"></span>3700–5200 K (K)</div>
+        <div><span class="dot" style="background: #ffe58f"></span>5200–6000 K (G)</div>
+        <div><span class="dot" style="background: #fff4dc"></span>6000–7500 K (F)</div>
+        <div><span class="dot" style="background: #a9c8ff"></span>&ge; 7500 K (A, B)</div>
+        <div><span class="dot" style="background: #8a8fa8"></span>unknown</div>
+      </section>
+      </div>
+    </aside>
+
+    <main class="results">
+      {% if error %}
+      <div class="state">
+        <div class="state-icon" aria-hidden="true">🛰️</div>
+        <h2>Lost contact with the search engine</h2>
+        <p class="muted">{{ error }}</p>
+      </div>
+      {% elif result %}
+      <div class="summary">
+        <span><strong>{{ "{:,}".format(result.total) }}</strong> paper{{ "" if result.total == 1 else "s" }}
+          {% if result.query %}for “{{ result.query }}”{% endif %}</span>
+        <span class="muted">Page {{ result.page }} of {{ result.pages }}</span>
+      </div>
+
+      {% set chips = active_filters() %}
+      {% if chips %}
+      <div class="active-filters" aria-label="Active filters">
+        {% for label, remove in chips %}
+        <a class="filter-chip" href="{{ remove }}" title="Remove this filter">{{ label }}<span class="x" aria-hidden="true">✕</span></a>
+        {% endfor %}
+        {% if chips | length > 1 %}
+        <a class="link clear-all" href="{{ url_for('index', q=args.get('q', ''), setup=args.get('setup', 'B'), sort=args.get('sort', 'relevance')) }}">Clear all</a>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% for paper in result.papers %}
+      <article class="card">
+        <h3><a href="https://ui.adsabs.harvard.edu/abs/{{ paper.bibcode | urlencode }}/abstract" target="_blank" rel="noopener">{{ paper.title }}</a></h3>
+        {% if paper.long %}<input type="checkbox" class="abs-toggle" id="abs-{{ loop.index }}">{% endif %}
+        <div class="meta">
+          {% set short, full = journal(paper.bibcode) %}
+          <span class="journal" title="{{ full }} · {{ paper.bibcode }}">{{ short }}</span>
+          {% if paper.date %}<span>{{ paper.date }}</span>{% endif %}
+          {% if paper.citations is not none %}<span class="cites">★ {{ "{:,}".format(paper.citations) }} citations</span>{% endif %}
+        </div>
+        {# the excerpt ends with "see more", which shows the whole abstract in its place #}
+        <p class="snippet">{% if paper.snippet_cut %}… {% endif %}{{ paper.snippet }}{% if paper.snippet_cut %}&nbsp;…{% endif %}{% if paper.long %} <label class="more-link" for="abs-{{ loop.index }}">see more</label>{% endif %}</p>
+        {% if paper.long %}<p class="snippet abstract-full">{{ paper.abstract }} <label class="more-link" for="abs-{{ loop.index }}">see less</label></p>{% endif %}
+
+        {% if paper.planets %}
+        {% set n = paper.planets | length %}
+        {% set cut = 8 if n > 10 else n %}
+        <div class="planets-block">
+        <div class="planets-label">Planet{{ "" if [paper.planet_count, n] | max == 1 else "s" }} · {{ "{:,}".format([paper.planet_count, n] | max) }}</div>
+        {# the planets fill one line and the rest go behind "+N more" (fitted by the script at the end;
+           without it, the first 8 are shown) #}
+        {% if n > 1 %}<input type="checkbox" class="more-toggle" id="more-{{ loop.index }}">{% endif %}
+        <div class="planets">
+          {% for planet in paper.planets %}
+          <span class="planet{% if loop.index > cut %} extra{% endif %}" title="{{ planet.pl_name }}{% if planet.hostname %} · host {{ planet.hostname }}{% endif %}{% if planet.st_teff %} ({{ fmt(planet.st_teff, 0) }} K{% if planet.st_spectype %}, {{ planet.st_spectype }}{% endif %}){% endif %}{% if planet.pl_bmasse %} · {{ fmt(planet.pl_bmasse) }} M⊕{% endif %}{% if planet.sy_dist %} · {{ fmt(planet.sy_dist, 1) }} pc{% endif %}{% if planet.discoverymethod %} · {{ planet.discoverymethod }}{% endif %}{% if planet.disc_year %} {{ planet.disc_year }}{% endif %}">
+            <span class="dot" style="background: {{ star_color(planet.st_teff) }}"></span>
+            <strong>{{ planet.pl_name }}</strong>
+            {% if planet.pl_rade is not none %}<span>{{ fmt(planet.pl_rade) }} R⊕</span>{% endif %}
+            {% if planet.pl_orbper is not none %}<span>{{ fmt(planet.pl_orbper) }} d</span>{% endif %}
+            {% if planet.pl_eqt is not none %}<span>{{ fmt(planet.pl_eqt, 0) }} K</span>{% endif %}
+          </span>
+          {% endfor %}
+          {% if n > 1 %}
+          <label class="planet more show-more" for="more-{{ loop.index }}"{% if n <= cut %} hidden{% endif %}><span class="closed">+<span class="count">{{ n - cut }}</span> more</span><span class="open">Show fewer</span></label>
+          {% endif %}
+        </div>
+        {% if paper.planet_count > n %}
+        <p class="planet-note">{{ "{:,}".format(paper.planet_count) }} planets in this paper; the first {{ n }} are listed here.</p>
+        {% endif %}
+        </div>
+        {% endif %}
+      </article>
+      {% else %}
+      <div class="state">
+        <div class="state-icon" aria-hidden="true">🔭</div>
+        <h2>No papers in this part of the sky</h2>
+        <p class="muted">Try other words, or relax the filters on the left.</p>
+      </div>
+      {% endfor %}
+
+      {% if result.pages > 1 %}
+      <nav class="pagination" aria-label="Pages">
+        {% if result.page > 1 %}<a href="{{ page_url(result.page - 1) }}">‹ Previous</a>{% endif %}
+        {% for n in range([1, result.page - 2] | max, ([result.pages, result.page + 2] | min) + 1) %}
+        {% if n == result.page %}<span class="current">{{ n }}</span>{% else %}<a href="{{ page_url(n) }}">{{ n }}</a>{% endif %}
+        {% endfor %}
+        {% if result.page < result.pages %}<a href="{{ page_url(result.page + 1) }}">Next ›</a>{% endif %}
+      </nav>
+      {% endif %}
+      {% endif %}
+    </main>
+  </div>
+
+  <footer class="footer">
+    Data from the NASA Exoplanet Archive and the NASA Astrophysics Data System · Group 64, PRI 2026/27, FEUP
+  </footer>
+  </div>
+</form>
+<script>
+  (function () {
+    var body = document.body, sidebar = document.getElementById('filters');
+    var buttons = document.querySelectorAll('[data-toggle-filters]');
+    var collapse = sidebar.querySelector('.collapse-btn');
+    var small = matchMedia('(max-width: 860px)');
+    function show(open) {
+      body.classList.toggle('filters-open', open);
+      body.classList.toggle('filters-closed', !open);
+      buttons.forEach(function (b) { b.setAttribute('aria-expanded', open); });
+      collapse.setAttribute('aria-label', open ? 'Close sidebar' : 'Open sidebar');
+      collapse.title = open ? 'Close sidebar' : 'Open sidebar';
+      if (!small.matches) localStorage.setItem('filters', open ? 'open' : 'closed');
+    }
+    show(body.classList.contains('filters-open'));
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { show(!body.classList.contains('filters-open')); });
+    });
+    /* an icon of the closed sidebar opens it at its section */
+    sidebar.querySelectorAll('[data-open-section]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        show(true);
+        var section = document.getElementById(b.dataset.openSection);
+        var panel = sidebar.querySelector('.sidebar-body');
+        if (section) panel.scrollTo({ top: section.offsetTop - panel.offsetTop, behavior: 'smooth' });
+      });
+    });
+    document.querySelectorAll('[data-close-filters]').forEach(function (el) {
+      el.addEventListener('click', function () { show(false); });
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && small.matches) show(false); });
+
+    /* the planets of a paper take one line; the ones that do not fit go behind "+N more" */
+    function fitPlanets(box) {
+      var more = box.querySelector('.show-more');
+      if (!more) return;
+      var chips = Array.prototype.slice.call(box.querySelectorAll('.planet:not(.more)'));
+      box.classList.add('measuring');  // laid out as if collapsed, whatever the toggle says
+      chips.forEach(function (c) { c.classList.remove('extra'); });
+      more.hidden = true;
+      var top = chips[0].offsetTop;
+      if (chips[chips.length - 1].offsetTop > top) {
+        more.hidden = false;
+        chips.forEach(function (c) { if (c.offsetTop > top) c.classList.add('extra'); });
+        var shown = chips.filter(function (c) { return !c.classList.contains('extra'); });
+        while (more.offsetTop > top && shown.length > 1) shown.pop().classList.add('extra');
+        more.querySelector('.count').textContent = chips.length - shown.length;
+      }
+      box.classList.remove('measuring');
+    }
+    function fitAll() { document.querySelectorAll('.planets').forEach(fitPlanets); }
+    fitAll();
+    var results = document.querySelector('.results'), lastWidth = 0;
+    if (results && window.ResizeObserver) {
+      new ResizeObserver(function () {
+        if (results.clientWidth !== lastWidth) { lastWidth = results.clientWidth; fitAll(); }
+      }).observe(results);
+    }
+    small.addEventListener('change', function (e) {
+      show(!e.matches && localStorage.getItem('filters') !== 'closed');
+    });
+  })();
+</script>
+</body>
+</html>

@@ -97,6 +97,14 @@ python m3/04_evaluate_results.py m3/evaluation/metadata_filtering/results_labele
 python m3/explorations/plot_metadata_filtering.py
 ```
 
+### Search interface
+
+`m3/interface/` is a web interface over the `exoplanets` core, built with Flask (`pip install flask`). It needs the Solr container running with the collection indexed. Results are grouped by paper and show the planets each paper reports, with the query terms highlighted and a link to the paper on ADS. The page offers Setup A or B as ranking, sorting by relevance, citations or date, filters on the planet and star parameters (as in the metadata filtering exploration, with an option to drop rows with missing values), facets on the discovery method, facility and year counted in papers, and presets for the conditions of IN2 and IN3.
+
+```
+python m3/interface/app.py                      # then open http://localhost:5000
+```
+
 ## Report
 
 The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1` and `m2`.
