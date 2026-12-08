@@ -416,10 +416,11 @@ IN5 & A & \texttt{RRNNRRRRNR RRRRNRRRNN NNRNNNRRRR} \\
 \bottomrule
 \end{tabular}
 \end{table}
+
 \section{Improvements}
 \label{sec:improvements}
 
-This section adds two explorations to the setups of the previous section. The first measures the contribution of each component of Setup~B, and the second adds semantic retrieval. Both use the same five needs and the top 30 papers per need and setup, and the same judgments. The papers retrieved by the new setups that had not been marked yet were marked as relevant or not relevant from the written criteria. Because each exploration adds papers to the pool of relevant papers of a need, the MAP of Tables~\ref{tab:ablation} and~\ref{tab:semantic} is only comparable between the rows of the same table. \todo{FALTA: subsecoes das restantes abordagens exploradas pelos outros membros do grupo}
+This section adds explorations to the setups of the previous section: the contribution of each component of Setup~B, semantic retrieval, and the use of the metadata of the archive. All use the same five needs and the top 30 papers per need and setup, and the same judgments. The papers retrieved by the new setups that had not been marked yet were marked as relevant or not relevant from the written criteria. Because each exploration adds papers to the pool of relevant papers of a need, the MAP of Tables~\ref{tab:ablation}, \ref{tab:semantic} and~\ref{tab:metadata} is only comparable between the rows of the same table.
 
 \subsection{Ablation of Setup~B}
 \label{sec:ablation}
@@ -523,6 +524,11 @@ B-boost & \multicolumn{4}{l}{\texttt{NNNRRNRNNNNNNNRNRNRRRNNNNNNRNN}} \\
     \caption{Precision-recall curves of Setups~A and B and of the strict (B-filter) and lenient (B-filter-missing) filters, interpolated at 11 recall levels, for IN2 and the mean over the five needs.}
     \label{fig:pr-metadata}
 \end{figure}
+
+\subsection{Reranking}
+\label{sec:reranking}
+
+\todo{FALTA: descricao da abordagem de reranking, tabela de resultados (P@10, P@30, AP por need, MAP), curvas PR e discussao}
 
 \clearpage
 
