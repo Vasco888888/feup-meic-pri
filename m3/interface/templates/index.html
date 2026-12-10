@@ -22,13 +22,7 @@
 
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="brand" href="{{ url_for('index') }}">
-        <span class="logo" aria-hidden="true"><span class="ring"></span></span>
-        <span>
-          <span class="brand-name">Exoplanet Literature Search</span>
-          <span class="brand-sub">The papers behind the parameters of the NASA Exoplanet Archive</span>
-        </span>
-      </a>
+      <a class="brand" href="{{ url_for('index') }}"><span class="brand-name">Exoplanet Literature Search</span></a>
 
       <div class="masthead-tools">
         <div class="searchbar">
@@ -52,8 +46,7 @@
     <nav class="needs" aria-label="Information needs">
       {% for code, name, query in examples %}
       <a class="need{% if args.get('q', '').strip() == query %} active{% endif %}" href="{{ url_with(q=query) }}" title="Search: {{ query }}">
-        <span class="need-code">{{ code }}</span>
-        <span class="need-name">{{ name }}</span>
+        <span class="need-code">{{ code }}</span><span class="need-name">{{ name }}</span>
       </a>
       {% endfor %}
     </nav>
@@ -85,9 +78,6 @@
         <button type="button" class="icon-btn" data-open-section="sec-discovery" title="Discovery" aria-label="Discovery">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l12-5 2 5-12 5z"/><path d="M10 13l-3 7M12 12.5l3 7.5"/></svg>
         </button>
-        <button type="button" class="icon-btn" data-open-section="sec-symbols" title="Symbols" aria-label="Symbols">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 5H7l6 7-6 7h10"/></svg>
-        </button>
         <button type="button" class="icon-btn" data-open-section="sec-legend" title="Host star color" aria-label="Host star color">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
         </button>
@@ -103,8 +93,6 @@
             <option value="{{ key }}" title="{{ setup.label }}" {% if result and result.setup == key %}selected{% endif %}>{{ setup.label.split(' (')[0] }}</option>
             {% endfor %}
           </select>
-          {% set current = setups[result.setup if result else args.get('setup', 'B')] or setups['B'] %}
-          <span class="hint">{{ current.label.split(' (')[1].rstrip(')') }}</span>
         </label>
         <label>Sort by
           <select name="sort" onchange="this.form.submit()">
@@ -118,7 +106,7 @@
       <section class="panel" id="sec-presets">
         <h2>Presets</h2>
         {% for name, values in presets %}
-        <a class="chip chip-preset" href="{{ preset_url(values) }}">{{ name }}</a>
+        <a class="preset" href="{{ preset_url(values) }}">{{ name }}</a>
         {% endfor %}
       </section>
 
@@ -134,12 +122,9 @@
           </div>
         </div>
         {% endfor %}
-        <label class="toggle">
+        <label class="toggle" title="Off: a planet with a missing value still passes the conditions">
           <input type="checkbox" name="strict" value="1" {% if args.get('strict') == '1' %}checked{% endif %}>
-          <span class="switch" aria-hidden="true"></span>
-          <span>Only known values
-            <span class="hint">Off: a planet with a missing value still passes that condition.</span>
-          </span>
+          <span>Only known values</span>
         </label>
         <div class="panel-actions">
           <button type="submit" class="btn-primary btn-small">Apply</button>
@@ -168,44 +153,6 @@
       {% endfor %}
       {% endif %}
 
-      <section class="panel symbols" id="sec-symbols">
-        <h2>Symbols</h2>
-        <p class="symbols-intro">Each planet of a paper is shown as</p>
-        <div class="planet symbols-chip"><span class="dot" style="background: #ff7b54"></span><strong>TOI-2285 b</strong><span>1.74 R⊕</span><span>27.27 d</span><span>284 K</span></div>
-        <p class="hint">name, radius, orbital period and equilibrium temperature; the dot is the color of its host star. Hover over a planet for its host, mass, distance and discovery.</p>
-
-        <h3>Planets and stars</h3>
-        <dl>
-          <dt>R⊕, M⊕</dt><dd>radius, mass of the Earth</dd>
-          <dt>R<sub>J</sub>, M<sub>J</sub></dt><dd>radius, mass of Jupiter (also R<sub>Jup</sub>)</dd>
-          <dt>R☉, M☉, L☉</dt><dd>radius, mass, luminosity of the Sun</dd>
-          <dt>R⋆, M⋆</dt><dd>radius, mass of the host star</dd>
-          <dt>T<sub>eq</sub></dt><dd>equilibrium temperature of a planet</dd>
-          <dt>T<sub>eff</sub></dt><dd>effective temperature of a star</dd>
-          <dt>[Fe/H]</dt><dd>metallicity of a star</dd>
-          <dt>log g</dt><dd>surface gravity of a star</dd>
-          <dt>P, e, a</dt><dd>orbital period, eccentricity, semi-major axis</dd>
-        </dl>
-
-        <h3>Units</h3>
-        <dl>
-          <dt>d</dt><dd>days</dd>
-          <dt>K</dt><dd>kelvin</dd>
-          <dt>AU</dt><dd>Earth–Sun distance (150 million km)</dd>
-          <dt>pc</dt><dd>parsec, 3.26 light-years</dd>
-          <dt>ppm</dt><dd>parts per million (transit depth)</dd>
-        </dl>
-
-        <h3>Values</h3>
-        <dl>
-          <dt>1.74 ± 0.08</dt><dd>value and its uncertainty</dd>
-          <dt>0.93<span class="unc"><sup>+0.04</sup><sub>−0.03</sub></span></dt><dd>upper and lower uncertainty</dd>
-          <dt>∼, ≈</dt><dd>about</dd>
-          <dt>≲, ≳</dt><dd>below, above about</dd>
-          <dt>3σ</dt><dd>significance, in standard deviations</dd>
-        </dl>
-      </section>
-
       <section class="panel legend" id="sec-legend">
         <h2>Host star color</h2>
         <div><span class="dot" style="background: #ff7b54"></span>&lt; 3700 K (M)</div>
@@ -221,8 +168,7 @@
     <main class="results">
       {% if error %}
       <div class="state">
-        <div class="state-icon" aria-hidden="true">🛰️</div>
-        <h2>Lost contact with the search engine</h2>
+        <h2>The search engine is not available</h2>
         <p class="muted">{{ error }}</p>
       </div>
       {% elif result %}
@@ -243,7 +189,7 @@
       {% if chips %}
       <div class="active-filters" aria-label="Active filters">
         {% for label, remove in chips %}
-        <a class="filter-chip" href="{{ remove }}" title="Remove this filter">{{ label }}<span class="x" aria-hidden="true">✕</span></a>
+        <a class="filter-chip" href="{{ remove }}" title="Remove this filter">{{ label }}<span class="x" aria-hidden="true">×</span></a>
         {% endfor %}
         {% if chips | length > 1 %}
         <a class="link clear-all" href="{{ url_for('index', q=args.get('q', ''), setup=args.get('setup', 'B'), sort=args.get('sort', 'relevance')) }}">Clear all</a>
@@ -259,7 +205,7 @@
           {% set short, full = journal(paper.bibcode) %}
           <span class="journal" title="{{ full }} · {{ paper.bibcode }}">{{ short }}</span>
           {% if paper.date %}<span>{{ paper.date }}</span>{% endif %}
-          {% if paper.citations is not none %}<span class="cites">★ {{ "{:,}".format(paper.citations) }} citations</span>{% endif %}
+          {% if paper.citations is not none %}<span>{{ "{:,}".format(paper.citations) }} citations</span>{% endif %}
         </div>
         {# the excerpt ends with "see more", which shows the whole abstract in its place #}
         <p class="snippet">{% if paper.snippet_cut %}… {% endif %}{{ paper.snippet }}{% if paper.snippet_cut %}&nbsp;…{% endif %}{% if paper.long %} <label class="more-link" for="abs-{{ loop.index }}">see more</label>{% endif %}</p>
@@ -269,7 +215,7 @@
         {% set n = paper.planets | length %}
         {% set cut = 8 if n > 10 else n %}
         <div class="planets-block">
-        <div class="planets-label">Planet{{ "" if [paper.planet_count, n] | max == 1 else "s" }} · {{ "{:,}".format([paper.planet_count, n] | max) }}</div>
+        <div class="planets-label">Planet{{ "" if [paper.planet_count, n] | max == 1 else "s" }} ({{ "{:,}".format([paper.planet_count, n] | max) }}):</div>
         {# the planets fill one line and the rest go behind "+N more" (fitted by the script at the end;
            without it, the first 8 are shown) #}
         {% if n > 1 %}<input type="checkbox" class="more-toggle" id="more-{{ loop.index }}">{% endif %}
@@ -295,9 +241,8 @@
       </article>
       {% else %}
       <div class="state">
-        <div class="state-icon" aria-hidden="true">🔭</div>
-        <h2>No papers in this part of the sky</h2>
-        <p class="muted">Try other words, or relax the filters on the left.</p>
+        <h2>No papers found</h2>
+        <p class="muted">Try other words or fewer filters.</p>
       </div>
       {% endfor %}
 
@@ -315,7 +260,7 @@
   </div>
 
   <footer class="footer">
-    Data from the NASA Exoplanet Archive and the NASA Astrophysics Data System · Group 64, PRI 2026/27, FEUP
+    Data: NASA Exoplanet Archive and NASA Astrophysics Data System.
   </footer>
   </div>
 </form>
