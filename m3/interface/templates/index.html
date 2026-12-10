@@ -231,6 +231,13 @@
           {% if result.query %}for “{{ result.query }}”{% endif %}</span>
         <span class="muted">Page {{ result.page }} of {{ result.pages }}</span>
       </div>
+      {% if result.reranked %}
+      <p class="muted rerank-note">The top {{ result.total }} papers of Setup B, reordered by a cross-encoder.</p>
+      {% elif result.rerank_unavailable %}
+      <p class="muted rerank-note">Reranking needs the package sentence-transformers, so these results are ranked with Setup B.</p>
+      {% elif result.rerank_ignored %}
+      <p class="muted rerank-note">Reranking needs a query and sorting by relevance, so these results are ranked with Setup B.</p>
+      {% endif %}
 
       {% set chips = active_filters() %}
       {% if chips %}

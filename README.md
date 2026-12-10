@@ -82,11 +82,12 @@ python m3/semantic/03_run_queries.py            # semantic and hybrid retrieval 
 
 The individual explorations are in `m3/explorations/`. Each script writes results then can be evaluated with `m3/04_evaluate_results.py`.
 
-**Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/reranking/`.
+**Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/reranking/`; `plot_reranking.py` draws the figure of the report (`report/pr-curve-reranking.pdf`).
 
 ```
 python m3/explorations/reranking.py
 python m3/04_evaluate_results.py m3/evaluation/reranking/results_labeled.csv
+python m3/explorations/plot_reranking.py
 ```
 
 **Metadata filtering** (`m3/explorations/metadata_filtering.py`): the needs that state physical conditions (IN2: `st_teff` < 4000 K and `pl_rade` < 2; IN3: `pl_rade` >= 8 and `pl_orbper` < 10 d) restrict Setup B with a filter query on the planet parameters. `B-filter` drops the rows with a missing value, `B-filter-missing` keeps them, and `B-boost` multiplies the score of the rows that meet the conditions by 1.2 instead of filtering. The other needs are run as Setup B. Results in `m3/evaluation/metadata_filtering/`; `plot_metadata_filtering.py` draws the figure of the report (`report/pr-curve-metadata.pdf`).
@@ -99,7 +100,7 @@ python m3/explorations/plot_metadata_filtering.py
 
 ### Search interface
 
-`m3/interface/` is a web interface over the `exoplanets` core, built with Flask (`pip install flask`). It needs the Solr container running with the collection indexed. Results are grouped by paper and show the planets each paper reports, with the query terms highlighted and a link to the paper on ADS. The page offers Setup A or B as ranking, sorting by relevance, citations or date, filters on the planet and star parameters (as in the metadata filtering exploration, with an option to drop rows with missing values), facets on the discovery method, facility and year counted in papers, and presets for the conditions of IN2 and IN3.
+`m3/interface/` is a web interface over the `exoplanets` core, built with Flask (`pip install flask`). It needs the Solr container running with the collection indexed. Results are grouped by paper and show the planets each paper reports, with the query terms highlighted and a link to the paper on ADS. The page offers Setup A, Setup B or Setup B with reranking as ranking (the last reorders the top 100 papers of Setup B with the cross-encoder of the reranking exploration, needs `sentence-transformers` and loads the model at the first reranked query), sorting by relevance, citations or date, filters on the planet and star parameters (as in the metadata filtering exploration, with an option to drop rows with missing values), facets on the discovery method, facility and year counted in papers, and presets for the conditions of IN2 and IN3.
 
 ```
 python m3/interface/app.py                      # then open http://localhost:5000

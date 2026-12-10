@@ -420,7 +420,7 @@ IN5 & A & \texttt{RRNNRRRRNR RRRRNRRRNN NNRNNNRRRR} \\
 \section{Improvements}
 \label{sec:improvements}
 
-This section adds explorations to the setups of the previous section: the contribution of each component of Setup~B, semantic retrieval, and the use of the metadata of the archive. All use the same five needs and the top 30 papers per need and setup, and the same judgments. The papers retrieved by the new setups that had not been marked yet were marked as relevant or not relevant from the written criteria. Because each exploration adds papers to the pool of relevant papers of a need, the MAP of Tables~\ref{tab:ablation}, \ref{tab:semantic} and~\ref{tab:metadata} is only comparable between the rows of the same table.
+This section adds explorations to the setups of the previous section: the contribution of each component of Setup~B, semantic retrieval, the use of the metadata of the archive, and the reranking of the candidates with a cross-encoder. All use the same five needs and the top 30 papers per need and setup, and the same judgments. The papers retrieved by the new setups that had not been marked yet were marked as relevant or not relevant from the written criteria. Because each exploration adds papers to the pool of relevant papers of a need, the MAP of Tables~\ref{tab:ablation}, \ref{tab:semantic}, \ref{tab:metadata} and~\ref{tab:reranking} is only comparable between the rows of the same table.
 
 \subsection{Ablation of Setup~B}
 \label{sec:ablation}
@@ -528,7 +528,46 @@ B-boost & \multicolumn{4}{l}{\texttt{NNNRRNRNNNNNNNRNRNRRRNNNNNNRNN}} \\
 \subsection{Reranking}
 \label{sec:reranking}
 
-\todo{FALTA: descricao da abordagem de reranking, tabela de resultados (P@10, P@30, AP por need, MAP), curvas PR e discussao}
+% (text of the reranking below)
+Setup~B scores each paper by the terms it shares with the query, and the semantic setups by the distance between two embeddings computed apart from each other. A cross-encoder reads the query and the document together and outputs a relevance score for the pair~\cite{nogueira2019}, which is too slow to run over the collection but can reorder a short list of candidates. We use the model ms-marco-MiniLM-L-12-v2, a 12-layer cross-encoder trained on the MS~MARCO passage ranking task~\cite{bajaj2016}, and give it the query and the text \emph{Title: $\langle$title$\rangle$ Abstract: $\langle$abstract$\rangle$} of each candidate. We expect it to place higher the papers that discuss what the query asks, and lower those that only repeat its words, which is the error of Setup~B in IN2 and IN3. Two setups are compared. B-rerank reorders the top 100 papers of Setup~B by the score of the cross-encoder and keeps the first 30. BS-rerank adds to those 100 the papers of the 100 nearest chunks of S3 (Section~\ref{sec:semantic}) that are not already among them, and reorders the union in the same way, so that the cross-encoder can also bring up papers that Setup~B ranks below 100. The scores of Setup~B and of the semantic search are discarded, and the final order is the one of the cross-encoder alone.
+
+Table~\ref{tab:reranking} and Figure~\ref{fig:pr-reranking} show the results, with the MAP only comparable between the rows of the table. Reranking changes many results but not the MAP: it is 0.46 for Setup~B, B-rerank and BS-rerank. The P@30 rises from 0.56 to 0.59 and 0.60, while the P@10 drops from 0.86 to 0.68, so reranking retrieves slightly more relevant papers in the top 30 but ranks fewer of them in the first ten, as the hybrids of Section~\ref{sec:semantic} do. The effect depends on the need. IN2 gains the most: B-rerank retrieves 10 of the 16 relevant papers of the pool against 5 for Setup~B, and BS-rerank 12, which raises the AP from 0.10 to 0.18 and 0.26. The four papers that BS-rerank adds from the semantic candidates in the top 30 of IN2 are all relevant, and none of them has \emph{habitable zone} in the title, such as \emph{Three Planets Orbiting Wolf 1061}. The first ten results do not improve: the cross-encoder puts first the paper on stellar activity in Gliese~581, and then discoveries of planets in the habitable zone of M dwarfs, which have the words of the query but no discussion of habitability, so B-rerank has a single relevant paper in its first ten. IN3 is where reranking loses: the P@10 drops from 0.90 to 0.50 and the AP from 0.53 to 0.45 and 0.42. The cross-encoder removes from the top 30 the paper on non-inflated hot Jupiters that Setup~B ranks second, but it moves up discovery papers of \emph{highly inflated} hot Jupiters, such as KELT-8b and HAT-P-56b, whose abstracts have most words of the query, but not \emph{mechanism}, and do not propose an explanation for the radius. In IN1, IN4 and IN5 the AP changes by 0.04 or less, although the cross-encoder replaces 10 to 16 of the 30 papers of Setup~B: in IN4 and IN5 it removes 8 and 9 relevant papers and brings in as many. In IN1 no semantic candidate reaches the top 30, and BS-rerank is the same as B-rerank. Of the 14 papers that BS-rerank adds over the five needs, 8 are relevant.
+
+The cross-encoder was trained on web queries, where a passage is relevant when it answers the question in the query. Our queries are short lists of terms, and the criterion that separates the relevant papers in IN2 and IN3, a discussion of habitability or of a mechanism, is in the description of the need and not in its words, so the model rewards the papers that match the topic of the query, as Setup~B does. Reranking is therefore most useful as a way to widen the candidates, as BS-rerank does in IN2, and not to improve the first results. A model trained on scientific text, or a query that states the criterion of the need, could change this, but we did not test them. The differences in MAP are within the noise of five needs.
+
+\begin{table}[tbp]
+\caption{Reranking with a cross-encoder: P@10, P@30, AP per need and MAP, and the relevance (R or N) of the top 30 papers of IN2 and IN3. The pool of relevant papers is the one of this table, so the MAP is not comparable with the other tables.}
+\label{tab:reranking}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & & & \multicolumn{5}{c}{AP} & \\
+\cmidrule(lr){4-8}
+ & P@10 & P@30 & IN1 & IN2 & IN3 & IN4 & IN5 & MAP \\
+\midrule
+A & 0.74 & 0.52 & 0.58 & 0.19 & 0.59 & 0.36 & 0.41 & 0.42 \\
+B & 0.86 & 0.56 & 0.65 & 0.10 & 0.53 & 0.50 & 0.53 & 0.46 \\
+B-rerank & 0.68 & 0.59 & 0.65 & 0.18 & 0.45 & 0.49 & 0.52 & 0.46 \\
+BS-rerank & 0.68 & 0.60 & 0.65 & 0.26 & 0.42 & 0.48 & 0.49 & 0.46 \\
+\midrule
+IN2 B & \multicolumn{8}{l}{\texttt{NNNNRNNRRR NNRNNNNNNN NNNNNNNNNN}} \\
+IN2 B-rerank & \multicolumn{8}{l}{\texttt{NRNNNNNNNN NNNRRNNNRN RRRNNRRNRN}} \\
+IN2 BS-rerank & \multicolumn{8}{l}{\texttt{NRNRNNNNNN NNNNRRNNNR RNRRRRRNNR}} \\
+\midrule
+IN3 B & \multicolumn{8}{l}{\texttt{RNRRRRRRRR NNNRNNRNNR NNNNNRNNRN}} \\
+IN3 B-rerank & \multicolumn{8}{l}{\texttt{RNRRRNRNNN RRRRRNNNNN NRRNNRNRNN}} \\
+IN3 BS-rerank & \multicolumn{8}{l}{\texttt{RNRRRNRNNN RRRRRNNNNN NNRNRNNRNN}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=\columnwidth]{pr-curve-reranking.pdf}
+    \caption{Precision-recall curves of Setups~A and B and of the reranking of the candidates of Setup~B (B-rerank) and of Setup~B and S3 (BS-rerank) with a cross-encoder, interpolated at 11 recall levels, for IN2, IN3 and the mean over the five needs.}
+    \label{fig:pr-reranking}
+\end{figure}
 
 \clearpage
 
@@ -536,7 +575,7 @@ B-boost & \multicolumn{4}{l}{\texttt{NNNRRNRNNNNNNNRNRNRRRNNNNNNRNN}} \\
 
 We built a collection of 22,749 documents that links the parameters of the NASA Exoplanet Archive to the abstracts of the papers that report them, with a reproducible pipeline and a characterization of the result, and a search system over it. The archive parameters are sparse, 43\% of the archive rows were discarded for lack of an abstract, and the abstracts contain publisher notices that add noise to term statistics. The ADS terms of use restrict the redistribution of abstracts, so the collection is not published.
 
-The collection is indexed with Solr, with one document per archive row. Abstracts repeat across rows, so relevance is defined per paper and results are grouped by paper. On five information needs and the top 30 papers, a setup with stemming, a title weight, proximity boosts and a citation boost has a higher MAP than a baseline over the plain text (0.57 against 0.54) and a higher P@10 (0.86 against 0.74), but the difference in MAP is small. The ablation shows that each component has a small effect that varies with the need, and none explains the gain alone. The weight on the title helps when the title states what the need asks for and hurts when relevance depends on what the paper discusses, and matching terms cannot tell a paper on inflated planets from one on planets that are not. Semantic retrieval with sentence embeddings is weaker than the lexical setup alone but finds the papers that the words of the query do not, as in IN2, and a hybrid of both has the highest MAP (0.42 against 0.38) at the cost of a lower P@10. The hypothesis is therefore partly supported: the lexical and the semantic setups fail on different needs, and their combination retrieves more relevant papers in the top 30 (P@30 of 0.63 against 0.56), but it does not improve the first ten results, and the difference in MAP is within the noise of five needs. The evaluation is small, and the relevance of most pairs of need and paper was marked from the written criteria. \todo{FALTA: conclusoes sobre as restantes abordagens e comparacao final}
+The collection is indexed with Solr, with one document per archive row. Abstracts repeat across rows, so relevance is defined per paper and results are grouped by paper. On five information needs and the top 30 papers, a setup with stemming, a title weight, proximity boosts and a citation boost has a higher MAP than a baseline over the plain text (0.57 against 0.54) and a higher P@10 (0.86 against 0.74), but the difference in MAP is small. The ablation shows that each component has a small effect that varies with the need, and none explains the gain alone. The weight on the title helps when the title states what the need asks for and hurts when relevance depends on what the paper discusses, and matching terms cannot tell a paper on inflated planets from one on planets that are not. Semantic retrieval with sentence embeddings is weaker than the lexical setup alone but finds the papers that the words of the query do not, as in IN2, and a hybrid of both has the highest MAP (0.42 against 0.38) at the cost of a lower P@10. The hypothesis is therefore partly supported: the lexical and the semantic setups fail on different needs, and their combination retrieves more relevant papers in the top 30 (P@30 of 0.63 against 0.56), but it does not improve the first ten results, and the difference in MAP is within the noise of five needs. Reranking the candidates with a cross-encoder trained on web queries does not change the MAP (0.46) and lowers the P@10 (0.68 against 0.86): it brings up papers that match the topic of the query and not the criterion of the need, which hurts IN3, and helps only in IN2, where the candidates of the semantic search add relevant papers. The evaluation is small, and the relevance of most pairs of need and paper was marked from the written criteria. \todo{FALTA: conclusoes sobre as restantes abordagens e comparacao final}
 
 \todo{FALTA: trabalho futuro, depois de decididas as restantes abordagens}
 

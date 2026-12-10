@@ -3,7 +3,10 @@
 A Flask app over the Solr core `exoplanets` (one document per archive row). Results are grouped by
 paper (bibcode), and each paper shows the planets whose parameters it reports. The page offers:
 
-  * a free-text query, run with Setup A or Setup B (the same parameters as m3/03_run_queries.py)
+  * a free-text query, run with Setup A or Setup B (the same parameters as m3/03_run_queries.py), or
+    with Setup B followed by the cross-encoder of the reranking exploration (B-rerank in
+    m3/explorations/reranking.py): the top 100 papers of Setup B, after the filters, are reordered
+    by the cross-encoder, so that ranking only lists those 100 papers
   * filters on the planet and star parameters, as in the metadata filtering exploration
     (m3/explorations/metadata_filtering.py): a row must meet every condition, and rows with a
     missing value pass unless the strict option is on
@@ -11,11 +14,14 @@ paper (bibcode), and each paper shows the planets whose parameters it reports. T
   * highlighting of the query terms, sorting and pagination
 
 Usage: python m3/interface/app.py   (then open http://localhost:5000)
-Needs the Solr container of m3/docker-compose.yml with the collection indexed.
+Needs the Solr container of m3/docker-compose.yml with the collection indexed. The reranking needs
+sentence-transformers; the model is loaded at the first reranked query.
 """
 import json
 import math
 import re
+from collections import OrderedDict
+from threading import Lock
 
 import requests
 from flask import Flask, render_template, request, url_for
@@ -25,19 +31,24 @@ SELECT = "http://localhost:8983/solr/exoplanets/select"
 PER_PAGE = 10
 PLANETS_PER_PAPER = 300  # rows fetched per paper to list its planets (the largest paper has about 140)
 
-SETUPS = {
-    "B": {
-        "label": "Setup B (stemming, title weight, phrases, citations)",
-        "params": {
-            "qf": "title_en^2 abstract_en",
-            "bf": "log(sum(citation_count,1))",
-            "pf": "title_en^2 abstract_en", "ps": 8,
-            "pf2": "title_en^2 abstract_en", "ps2": 3,
-            "pf3": "title_en^2 abstract_en", "ps3": 4,
-        },
-    },
-    "A": {"label": "Setup A (baseline, plain text)", "params": {"qf": "title abstract"}},
+B_PARAMS = {
+    "qf": "title_en^2 abstract_en",
+    "bf": "log(sum(citation_count,1))",
+    "pf": "title_en^2 abstract_en", "ps": 8,
+    "pf2": "title_en^2 abstract_en", "ps2": 3,
+    "pf3": "title_en^2 abstract_en", "ps3": 4,
 }
+SETUPS = {
+    "B": {"label": "Setup B (stemming, title weight, phrases, citations)", "params": B_PARAMS},
+    "A": {"label": "Setup A (baseline, plain text)", "params": {"qf": "title abstract"}},
+    "B-rerank": {"label": "Setup B + reranking (cross-encoder over the top 100 papers of Setup B)",
+                 "params": B_PARAMS, "rerank": True},
+}
+
+# Reranking, as B-rerank in m3/explorations/reranking.py
+CE_MODEL = "cross-encoder/ms-marco-MiniLM-L-12-v2"
+RERANK_DEPTH = 100
+RERANK_CACHE_SIZE = 64  # reranked orders kept, so that paging does not run the model again
 
 SORTS = {
     "relevance": ("Relevance", "score desc"),
@@ -203,11 +214,54 @@ def fetch_planets(bibcodes, fq):
     return planets, counts
 
 
+_cross_encoder = None
+_model_lock = Lock()
+_rerank_cache = OrderedDict()
+
+
+def cross_encoder():
+    """The cross-encoder, loaded at the first reranked query (it takes a few seconds)."""
+    global _cross_encoder
+    with _model_lock:
+        if _cross_encoder is None:
+            from sentence_transformers import CrossEncoder
+            _cross_encoder = CrossEncoder(CE_MODEL)
+    return _cross_encoder
+
+
+def reranked_order(query, fq, params):
+    """Bibcodes of the top RERANK_DEPTH papers of Setup B under the filters, in the order of the cross-encoder.
+
+    The text given to the model is the same as in the exploration: "Title: ...\nAbstract: ...".
+    """
+    key = (query, tuple(fq))
+    if key in _rerank_cache:
+        _rerank_cache.move_to_end(key)
+        return _rerank_cache[key]
+    response = requests.get(SELECT, params={
+        **{k: v for k, v in params.items() if k != "json.facet"}, "q": query, "fq": fq, "hl": "false",
+        "rows": RERANK_DEPTH, "start": 0, "sort": "score desc", "fl": "bibcode,title,abstract",
+        "group.ngroups": "false"}, timeout=15)
+    response.raise_for_status()
+    docs = [g["doclist"]["docs"][0] for g in response.json()["grouped"]["bibcode"]["groups"]]
+    order = []
+    if docs:
+        pairs = [(query, f"Title: {d.get('title', '')}\nAbstract: {d.get('abstract', '')}") for d in docs]
+        scores = cross_encoder().predict(pairs)
+        order = [d["bibcode"] for _, d in sorted(zip(scores, docs), key=lambda x: -x[0])]
+    _rerank_cache[key] = order
+    if len(_rerank_cache) > RERANK_CACHE_SIZE:
+        _rerank_cache.popitem(last=False)
+    return order
+
+
 def search(args):
     query = args.get("q", "").strip()
     setup = args.get("setup") if args.get("setup") in SETUPS else "B"
     sort = args.get("sort") if args.get("sort") in SORTS else "relevance"
     page = max(1, int(args.get("page", 1)) if str(args.get("page", 1)).isdigit() else 1)
+    # the cross-encoder needs a query and only orders by relevance; otherwise Setup B is used
+    rerank = SETUPS[setup].get("rerank", False) and bool(query) and sort == "relevance"
 
     params = {
         "defType": "edismax", "q.alt": "*:*",
@@ -244,11 +298,32 @@ def search(args):
                        "hl.method": "unified", "hl.fragsize": 220, "hl.bs.type": "WORD",
                        "f.title.hl.fragsize": 0, "hl.tag.pre": PRE, "hl.tag.post": POST})
 
+    order, facet_data, unavailable = None, None, False
+    if rerank:
+        try:
+            order = reranked_order(query, fq, params)
+        except ImportError:  # sentence-transformers is not installed: Setup B alone
+            rerank, unavailable = False, True
+    if rerank:
+        # the facets count every paper that matches, as in the other setups
+        response = requests.get(SELECT, params={**params, "rows": 0, "start": 0, "hl": "false"}, timeout=15)
+        response.raise_for_status()
+        facet_data = response.json().get("facets", {})
+        # then the papers of the page, with their highlights
+        page_bibcodes = order[(page - 1) * PER_PAGE: page * PER_PAGE]
+        params.pop("json.facet")
+        params.update({"start": 0, "rows": max(1, len(page_bibcodes)), "fq": fq + [
+            "bibcode:(" + " OR ".join(solr_term(b) for b in page_bibcodes) + ")" if page_bibcodes else "-*:*"]})
+
     response = requests.get(SELECT, params=params, timeout=15)
     response.raise_for_status()
     data = response.json()
 
     grouped = data["grouped"]["bibcode"]
+    if order is not None:
+        position = {b: i for i, b in enumerate(order)}
+        grouped["groups"].sort(key=lambda g: position.get(g["groupValue"], len(order)))
+        grouped["ngroups"] = len(order)
     highlights = data.get("highlighting", {})
     planets, planet_counts = fetch_planets([g["groupValue"] for g in grouped["groups"]], fq)
     papers = []
@@ -274,7 +349,8 @@ def search(args):
             "planet_count": planet_counts.get(group["groupValue"], 0),
         })
 
-    facet_data = data.get("facets", {})
+    if facet_data is None:
+        facet_data = data.get("facets", {})
     facet_lists = []
     for field, label in FACETS:
         buckets = [{"value": str(b["val"]), "papers": b.get("papers", 0)}
@@ -287,7 +363,8 @@ def search(args):
 
     total = grouped.get("ngroups", 0)
     return {
-        "query": query, "setup": setup, "sort": sort, "page": page,
+        "query": query, "setup": setup, "sort": sort, "page": page, "reranked": rerank,
+        "rerank_ignored": SETUPS[setup].get("rerank", False) and not rerank, "rerank_unavailable": unavailable,
         "total": total, "pages": max(1, math.ceil(total / PER_PAGE)),
         "papers": papers, "facets": facet_lists,
         "active_filters": bool(parameters) or any(selected.values()),

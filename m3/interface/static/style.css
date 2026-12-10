@@ -46,6 +46,7 @@ body {
 
 a { color: inherit; }
 .muted { color: var(--muted); }
+.rerank-note { margin: -8px 4px 14px; font-size: 0.85rem; }
 
 .page { max-width: 1240px; margin: 0 auto; padding: 18px 24px 40px; }
 
