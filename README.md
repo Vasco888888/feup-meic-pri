@@ -60,7 +60,7 @@ With `make` installed, `make -C m2` runs the three steps (starts Solr, creates t
 
 ### M3: search system
 
-The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/`, `m3/evaluation/semantic/`, `m3/evaluation/metadata_filtering/` and `m3/evaluation/reranking/`.
+The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/`, `m3/evaluation/semantic/`, `m3/evaluation/metadata_filtering/`, `m3/evaluation/reranking/` and `m3/evaluation/query_expansion/`.
 
 ```
 python m3/01_create_schema.py                   # fields and analyzers
@@ -96,6 +96,16 @@ python m3/explorations/plot_reranking.py
 python m3/explorations/metadata_filtering.py
 python m3/04_evaluate_results.py m3/evaluation/metadata_filtering/results_labeled.csv
 python m3/explorations/plot_metadata_filtering.py
+```
+
+**Query expansion with pseudo-relevance feedback** (`m3/explorations/query_expansion.py`): the top 10 papers of a first ranking are assumed relevant, the 10 terms that best characterize them (stemmed tf-idf centroid, query terms removed) are added to the query of Setup B as a boost query with weight 0.5, and the query is run again. `B-PRF` takes the feedback papers from Setup B, `BS-PRF` from semantic retrieval (S3), so both the `exoplanets` and `exoplanets_semantic` cores must be up. `--sweep` adds variants with k = 5 feedback papers, n = 20 terms and weight 0.3. Needs `pip install sentence-transformers nltk`. Results and the expansion terms of each run are in `m3/evaluation/query_expansion/`; labels already given in the other evaluations are copied to `results_labeled.csv`, and `--propagate` copies each new hand label to the other rows of the same paper. `plot_query_expansion.py` draws the figure of the report (`report/pr-curve-query-expansion.pdf`).
+
+```
+python m3/explorations/query_expansion.py --sweep
+# label the empty rows of m3/evaluation/query_expansion/results_labeled.csv, then
+python m3/explorations/query_expansion.py --propagate
+python m3/04_evaluate_results.py m3/evaluation/query_expansion/results_labeled.csv
+python m3/explorations/plot_query_expansion.py
 ```
 
 ### Search interface
