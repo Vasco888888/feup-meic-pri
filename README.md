@@ -60,7 +60,7 @@ With `make` installed, `make -C m2` runs the three steps (starts Solr, creates t
 
 ### M3: search system
 
-The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/`, `m3/evaluation/semantic/`, `m3/evaluation/metadata_filtering/`, `m3/evaluation/reranking/` and `m3/evaluation/query_expansion/`.
+The M3 files are in `m3/`. They start from the M2 scripts and use the same Solr core, `exoplanets`, so stop the M2 container before starting this one. The queries return the top 30 papers per information need and setup. The semantic retrieval is in `m3/semantic/` and the other explorations in `m3/explorations/`. Results, labels and metrics are in `m3/evaluation/baseline/` (setups A and B), `m3/evaluation/ablation_b/`, `m3/evaluation/semantic/`, `m3/evaluation/metadata_filtering/`, `m3/evaluation/reranking/`, `m3/evaluation/query_expansion/` and `m3/evaluation/combined/`.
 
 ```
 python m3/01_create_schema.py                   # fields and analyzers
@@ -106,6 +106,13 @@ python m3/explorations/query_expansion.py --sweep
 python m3/explorations/query_expansion.py --propagate
 python m3/04_evaluate_results.py m3/evaluation/query_expansion/results_labeled.csv
 python m3/explorations/plot_query_expansion.py
+```
+
+**Combined retrieval** (`m3/explorations/combined.py`): the components that helped in the other explorations in one ranking, with the parameters each had in its own exploration. `H3` is the reciprocal rank fusion of the semantic ranking S3 and Setup B, `B-PRF-n20` is Setup B expanded with the terms of its best papers, `B-boost` is the metadata boost of IN2 and IN3, `C-PRF` fuses S3 with the expanded Setup B, `C-PRF-boost` adds the metadata boost and `C-all` also uses Setup B without the title weight (`B-title`, from the ablation). Both cores must be up, and it needs `pip install sentence-transformers nltk`. Results in `m3/evaluation/combined/`.
+
+```
+python m3/explorations/combined.py
+python m3/04_evaluate_results.py m3/evaluation/combined/results_labeled.csv
 ```
 
 ### Search interface
