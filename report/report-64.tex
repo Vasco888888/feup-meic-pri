@@ -259,7 +259,7 @@ Fields & Type & Use \\
 
 \subsection{Schema}
 
-The schema is defined explicitly and not left to the types that Solr guesses for unknown fields, which would analyze every text field in the same way and make every field multivalued. It has two text types. The plain type splits the text with the standard tokenizer and converts it to lowercase, so a query term matches only the same word. The English type also removes possessives and stop words and applies Porter stemming, so that, for example, \emph{detections} and \emph{detected} match \emph{detection}. The title and the abstract use the plain type, and a copy field fills a second version of each (\texttt{title\_en}, \texttt{abstract\_en}) with the English type. Keeping both versions in one index allows retrieval with and without stemming to be compared without indexing the collection again. The stemmed copies are not stored, since the original text is returned from the plain fields.
+The schema is defined explicitly and not left to the types that Solr guesses for unknown fields, which would analyze every text field in the same way and make every field multivalued. It has two text types. The plain type splits the text with the standard tokenizer and converts it to lowercase, so a query term matches only the same word. The English type also removes possessives and applies Porter stemming, so that, for example, \emph{detections} and \emph{detected} match \emph{detection}. Its stop word filter reads the default list of Solr, which is empty, so no stop word is removed; none of the queries has one. The title and the abstract use the plain type, and a copy field fills a second version of each (\texttt{title\_en}, \texttt{abstract\_en}) with the English type. Keeping both versions in one index allows retrieval with and without stemming to be compared without indexing the collection again. The stemmed copies are not stored, since the original text is returned from the plain fields.
 
 Both text types expand synonyms, but only when the query is analyzed, after lowercasing and before stemming, so the list can change without indexing the collection again. The list has eight groups of domain terms, kept in a CSV file and loaded into Solr as a managed resource. They cover notation and spelling (\emph{water} and \emph{h2o}, \emph{vapor} and \emph{vapour}), acronyms (\emph{jwst} and \emph{james webb space telescope}) and alternative wordings (\emph{revised}, \emph{updated} and \emph{refined}).
 
@@ -281,7 +281,7 @@ We define two setups on the same index (Table~\ref{tab:setups}). Setup~A is the 
  & Setup A & Setup B \\
 \midrule
 Fields (\texttt{qf}) & title, abstract & title\_en$^2$, abstract\_en \\
-Analysis & lowercase & lowercase, possessives, stop words, stemming \\
+Analysis & lowercase & lowercase, possessives, stemming \\
 Phrase boosts & none & all terms (slop 8), pairs (slop 3), triples (slop 4), on the same fields \\
 Additive boost & none & $\log(\mathrm{citations}+1)$ \\
 \bottomrule
