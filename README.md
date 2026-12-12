@@ -80,7 +80,7 @@ python m3/semantic/02_index_chunks.py 3 1 0     # chunks of 3, 1 and 0 (whole ab
 python m3/semantic/03_run_queries.py            # semantic and hybrid retrieval -> m3/evaluation/semantic/
 ```
 
-The individual explorations are in `m3/explorations/`. Each script writes results then can be evaluated with `m3/04_evaluate_results.py`.
+The individual explorations are in `m3/explorations/`. Each script writes results that can then be evaluated with `m3/04_evaluate_results.py`.
 
 **Cross-encoder reranking** (`m3/explorations/reranking.py`): two setups — `B-rerank` reranks the top-100 BM25 candidates with `cross-encoder/ms-marco-MiniLM-L-12-v2`; `BS-rerank` merges BM25 and semantic (bge-small) candidates before reranking, widening the recall pool. Results in `m3/evaluation/reranking/`; `plot_reranking.py` draws the figure of the report (`report/pr-curve-reranking.pdf`).
 
@@ -125,4 +125,4 @@ python m3/interface/app.py                      # then open http://localhost:500
 
 ## Report
 
-The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1` and `m2`.
+The report is in `report/`. `report/report-64.pdf` is the compiled version of `report/report-64.tex`, which is built with `pdflatex` and `bibtex`. The delivered versions are tagged `m1`, `m2` and `m3`.
